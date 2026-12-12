@@ -1,25 +1,5 @@
 
-name: Check Firebase Configuration
-
-on:
-  workflow_dispatch:
-  push:
-    paths:
-      - 'app/google-services.json'
-      - '.github/workflows/check-firebase.yml'
-
-permissions:
-  contents: read
-
-jobs:
-  check-firebase:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Validate Firebase file
+      - name: Validate Firebase configuration from repository
         run: |
           python3 - <<'PY'
           import json
@@ -30,21 +10,21 @@ jobs:
           package = "com.kordy.artclub"
 
           if not os.path.isfile(path):
-              print("::error::File not found: " + path)
+              print("::error::Missing app/google-services.json")
               sys.exit(1)
 
           try:
               with open(path, encoding="utf-8-sig") as f:
                   config = json.load(f)
           except Exception as e:
-              print("::error::Invalid JSON: " + str(e))
+              print("::error::Invalid Firebase JSON: " + str(e))
               sys.exit(1)
 
-          project = config.get("project_info")
-          clients = config.get("client")
+          project = config.get("project_info") or {}
+          clients = config.get("client") or []
 
-          if not isinstance(project, dict) or not isinstance(clients, list):
-              print("::error::Invalid Firebase structure")
+          if not project.get("project_id"):
+              print("::error::Missing Firebase project ID")
               sys.exit(1)
 
           matching = []
@@ -57,8 +37,10 @@ jobs:
                   matching.append(client)
 
           if not matching:
-              print("::error::Package name does not match " + package)
+              print("::error::Package mismatch: " + package)
               sys.exit(1)
+
+          valid = False
 
           for client in matching:
               oauth = client.get("oauth_client") or []
@@ -77,15 +59,16 @@ jobs:
               )
 
               if has_android and has_web:
-                  print("Firebase file exists: OK")
-                  print("JSON format: OK")
-                  print("Project ID: " + str(project.get("project_id")))
-                  print("Package name: " + package)
-                  print("Android OAuth client: FOUND")
-                  print("Web OAuth client: FOUND")
-                  print("Firebase validation PASSED")
-                  sys.exit(0)
+                  valid = True
+                  break
 
-          print("::error::Android OAuth type 1 or Web OAuth type 3 is missing")
-          sys.exit(1)
+          if not valid:
+              print("::error::Missing Android OAuth type 1 or Web OAuth type 3")
+              sys.exit(1)
+
+          print("Firebase configuration accepted.")
+          print("Project ID:", project["project_id"])
+          print("Package:", package)
+          print("Android OAuth: OK")
+          print("Web OAuth: OK")
           PY
