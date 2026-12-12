@@ -158,9 +158,9 @@ fun ArtClubRoot() {
             LayoutDirection.Ltr
         }
 
-    // استخدام قاعدة Firestore الافتراضية
-    val firestoreDb = remember {
-        FirebaseFirestore.getInstance()
+    val firestoreDb = remember(context) {
+        val dbId = context.getString(R.string.firestore_database_id)
+        FirebaseFirestore.getInstance(dbId)
     }
 
     val authRepository = remember(firestoreDb) {
