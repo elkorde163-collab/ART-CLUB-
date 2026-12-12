@@ -29,13 +29,17 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Verify files
+      - name: Generate temporary signing key
         run: |
-          test -f settings.gradle.kts
-          test -f build.gradle.kts
-          test -f app/build.gradle.kts
-          test -f gradle/libs.versions.toml
-          echo "All project files found"
+          keytool -genkeypair -v \
+            -keystore "$GITHUB_WORKSPACE/my-upload-key.jks" \
+            -storepass temporary123 \
+            -keypass temporary123 \
+            -alias upload \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Art Club,O=Art Club,C=EG"
 
       - name: Build APK
         run: gradle --no-daemon :app:assembleRelease
