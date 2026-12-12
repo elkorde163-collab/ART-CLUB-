@@ -1,0 +1,86 @@
+
+name: Check Firebase Configuration
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'app/google-services.json'
+      - '.github/workflows/check-firebase.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check-firebase:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Firebase file
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          path = "app/google-services.json"
+          package = "com.kordy.artclub"
+
+          if not os.path.isfile(path):
+              sys.exit("::error::Firebase file is missing")
+
+          try:
+              with open(path, encoding="utf-8-sig") as f:
+                  config = json.load(f)
+          except Exception as e:
+              sys.exit("::error::Invalid JSON: " + str(e))
+
+          project = config.get("project_info") or {}
+          clients = config.get("client") or []
+
+          if not project.get("project_id"):
+              sys.exit("::error::Missing project_id")
+
+          matching = []
+
+          for client in clients:
+              info = client.get("client_info") or {}
+              android = info.get("android_client_info") or {}
+              if android.get("package_name") == package:
+                  matching.append(client)
+
+          if not matching:
+              sys.exit("::error::Package name mismatch")
+
+          android_ok = False
+          web_ok = False
+
+          for client in matching:
+              oauth = client.get("oauth_client") or []
+              services = client.get("services") or {}
+              invite = services.get("appinvite_service") or {}
+              other = invite.get("other_platform_oauth_client") or []
+
+              android_ok |= any(
+                  str(x.get("client_type")) == "1" and x.get("client_id")
+                  for x in oauth
+              )
+
+              web_ok |= any(
+                  str(x.get("client_type")) == "3" and x.get("client_id")
+                  for x in oauth + other
+              )
+
+          if not android_ok:
+              sys.exit("::error::Android OAuth client missing")
+
+          if not web_ok:
+              sys.exit("::error::Web OAuth client missing")
+
+          print("Firebase validation PASSED")
+          print("Project:", project["project_id"])
+          print("Package:", package)
+          PY
