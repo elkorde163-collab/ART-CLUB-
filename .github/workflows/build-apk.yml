@@ -58,20 +58,58 @@ jobs:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
           FIREBASE_CONFIG_JSON: ${{ secrets.FIREBASE_CONFIG_JSON }}
         run: |
-          if [ ! -s app/google-services.json ]; then
-            if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-              echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
-            elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
-              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-            elif [ -n "$FIREBASE_CONFIG_JSON" ]; then
-              printf '%s' "$FIREBASE_CONFIG_JSON" > app/google-services.json
-            else
-              echo "::error::Missing Firebase config! Add GitHub Secret GOOGLE_SERVICES_JSON (or FIREBASE_CONFIG_JSON) with the contents of app/google-services.json."
-              exit 1
-            fi
-          fi
-          python3 -m json.tool app/google-services.json > /dev/null
-          echo "Firebase JSON is valid."
+          python3 - <<'PY'
+          import base64, json, os, sys
+
+          target = "app/google-services.json"
+          if os.path.exists(target) and os.path.getsize(target) > 0:
+              with open(target, "r", encoding="utf-8-sig") as f:
+                  json.load(f)
+              print("Using existing app/google-services.json from repository.")
+              sys.exit(0)
+
+          candidates = [
+              ("GOOGLE_SERVICES_JSON", os.environ.get("GOOGLE_SERVICES_JSON", "")),
+              ("FIREBASE_CONFIG_JSON", os.environ.get("FIREBASE_CONFIG_JSON", "")),
+              ("GOOGLE_SERVICES_JSON_BASE64", os.environ.get("GOOGLE_SERVICES_JSON_BASE64", "")),
+          ]
+
+          def try_parse_json(raw: str):
+              cleaned = raw.lstrip("\ufeff").strip()
+              if not cleaned:
+                  return None, "empty"
+              try:
+                  return json.loads(cleaned), None
+              except Exception:
+                  pass
+              try:
+                  decoded = base64.b64decode(cleaned, validate=False).decode("utf-8-sig").strip()
+                  if decoded:
+                      return json.loads(decoded), None
+              except Exception:
+                  pass
+              return None, f"not valid JSON (length={len(cleaned)}, starts_with={cleaned[:1]!r})"
+
+          diag = []
+          for name, raw in candidates:
+              if not raw.strip():
+                  diag.append(f"{name}: empty/unset")
+                  continue
+              parsed, err = try_parse_json(raw)
+              if isinstance(parsed, dict) and "project_info" in parsed and "client" in parsed:
+                  os.makedirs("app", exist_ok=True)
+                  with open(target, "w", encoding="utf-8") as f:
+                      json.dump(parsed, f, indent=2)
+                  print(f"Restored valid {target} from {name}.")
+                  sys.exit(0)
+              elif parsed is not None:
+                  diag.append(f"{name}: valid JSON but missing project_info/client keys")
+              else:
+                  diag.append(f"{name}: {err}")
+
+          print("::error::Invalid or missing Firebase config (" + "; ".join(diag) + "). Copy the entire JSON content of app/google-services.json starting with '{' and ending with '}' into GitHub Secret GOOGLE_SERVICES_JSON (or FIREBASE_CONFIG_JSON).")
+          sys.exit(1)
+          PY
 
       - name: Build Android APK
         run: |
