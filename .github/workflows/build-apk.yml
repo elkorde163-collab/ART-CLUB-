@@ -12,20 +12,17 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Find Flutter Project
+      - name: Locate Flutter project
         id: project
-        shell: bash
         run: |
           FILE=$(find . -name pubspec.yaml -not -path '*/.dart_tool/*' | head -n 1)
           if [ -z "$FILE" ]; then
-            echo "pubspec.yaml not found"
+            echo "Flutter project not found"
             exit 1
           fi
           echo "dir=$(dirname "$FILE")" >> "$GITHUB_OUTPUT"
@@ -35,11 +32,11 @@ jobs:
         with:
           channel: stable
 
-      - name: Flutter Dependencies
+      - name: Get dependencies
         working-directory: ${{ steps.project.outputs.dir }}
         run: flutter pub get
 
-      - name: Build Release APK
+      - name: Build APK
         working-directory: ${{ steps.project.outputs.dir }}
         run: flutter build apk --release
 
@@ -48,4 +45,3 @@ jobs:
         with:
           name: NADI-EL-FAN-APK
           path: ${{ steps.project.outputs.dir }}/build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
