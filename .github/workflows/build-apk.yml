@@ -1,69 +1,40 @@
 
-name: Build NADI EL FAN APK
+name: NADI EL FAN - Setup Signing Key
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  setup:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.3.1'
-
-      - name: Restore or Create Stable Keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      - name: Generate stable debug key
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/debug.keystore"
-          else
-            keytool -genkeypair \
-              -v \
-              -keystore "$GITHUB_WORKSPACE/debug.keystore" \
-              -storepass android \
-              -keypass android \
-              -alias androiddebugkey \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-            echo "::error::Keystore created but not saved. Add KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets before building again."
-            exit 1
-          fi
+          keytool -genkeypair \
+            -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -keypass android \
+            -alias androiddebugkey \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Print SHA-1
-        run: |
-          keytool -list -v \
-            -keystore "$GITHUB_WORKSPACE/debug.keystore" \
-            -storepass "$KEYSTORE_PASSWORD" \
-            -alias androiddebugkey | grep -E "SHA1:|SHA256:"
+          base64 -w 0 debug.keystore > KEYSTORE_BASE64.txt
 
-      - name: Build Debug APK
-        run: gradle --no-daemon :app:assembleDebug
-
-      - name: Upload APK
+      - name: Upload signing key
         uses: actions/upload-artifact@v4
         with:
-          name: NADI-EL-FAN-APK
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          name: NADI-EL-FAN-SIGNING-KEY
+          path: KEYSTORE_BASE64.txt
+          retention-days: 1
