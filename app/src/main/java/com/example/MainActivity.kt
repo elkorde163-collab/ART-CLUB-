@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -112,6 +114,7 @@ import com.example.ui.theme.ObsidianBlack
 import com.example.viewmodel.ArtClubViewModel
 import com.example.viewmodel.CommunityViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.delay
@@ -158,28 +161,21 @@ fun ArtClubRoot() {
             LayoutDirection.Ltr
         }
 
-    val firestoreDb = remember(context) {
-        val dbId = context.getString(R.string.firestore_database_id)
-        FirebaseFirestore.getInstance(dbId)
+    val firebaseServices = remember(context) {
+        runCatching {
+            val app = if (FirebaseApp.getApps(context).isNotEmpty()) {
+                FirebaseApp.getInstance()
+            } else {
+                FirebaseApp.initializeApp(context)
+            } ?: error("FirebaseApp is not initialized. Build APK with app/google-services.json.")
+            val dbId = context.getString(R.string.firestore_database_id)
+            val db = FirebaseFirestore.getInstance(app, dbId)
+            val authRepo = AuthRepository(db)
+            val mgmtRepo = ClubManagementRepository(db)
+            val commRepo = CommunityRepository(db, mgmtRepo)
+            ArtClubServices(authRepo, mgmtRepo, commRepo)
+        }
     }
-
-    val authRepository = remember(firestoreDb) {
-        AuthRepository(firestoreDb)
-    }
-
-    val managementRepository = remember(firestoreDb) {
-        ClubManagementRepository(firestoreDb)
-    }
-
-    val communityRepository = remember(firestoreDb, managementRepository) {
-        CommunityRepository(firestoreDb, managementRepository)
-    }
-
-    val currentUser by remember {
-        Firebase.auth.authStateFlow()
-    }.collectAsStateWithLifecycle(
-        initialValue = Firebase.auth.currentUser
-    )
 
     var showSplash by remember {
         mutableStateOf(true)
@@ -210,25 +206,39 @@ fun ArtClubRoot() {
             primaryAccentHex = prefs.primaryAccentHex,
             secondaryAccentHex = prefs.secondaryAccentHex
         ) {
-            if (showSplash) {
-                LuxurySplashScreen(
-                    onFinished = {
-                        showSplash = false
-                    }
-                )
-            } else if (currentUser == null) {
-                AuthLoginScreen(
-                    authRepository = authRepository,
-                    sessionExpiredNotice = sessionExpiredNotice,
-                    onToggleLanguage = toggleLanguage,
-                    onAuthSuccess = {
-                        sessionExpiredNotice = false
-                    }
+            val services = firebaseServices.getOrNull()
+            if (services == null) {
+                FirebaseConfigMissingScreen(
+                    errorDetail = firebaseServices.exceptionOrNull()?.localizedMessage.orEmpty(),
+                    onToggleLanguage = toggleLanguage
                 )
             } else {
-                val uid = currentUser!!.uid
+                val (authRepository, managementRepository, communityRepository) = services
+                val currentUser by remember {
+                    Firebase.auth.authStateFlow()
+                }.collectAsStateWithLifecycle(
+                    initialValue = Firebase.auth.currentUser
+                )
 
-                key(uid) {
+                if (showSplash) {
+                    LuxurySplashScreen(
+                        onFinished = {
+                            showSplash = false
+                        }
+                    )
+                } else if (currentUser == null) {
+                    AuthLoginScreen(
+                        authRepository = authRepository,
+                        sessionExpiredNotice = sessionExpiredNotice,
+                        onToggleLanguage = toggleLanguage,
+                        onAuthSuccess = {
+                            sessionExpiredNotice = false
+                        }
+                    )
+                } else {
+                    val uid = currentUser!!.uid
+
+                    key(uid) {
                     val artViewModel: ArtClubViewModel = viewModel(
                         key = "art_$uid",
                         factory = viewModelFactory {
@@ -254,18 +264,73 @@ fun ArtClubRoot() {
                         }
                     )
 
-                    ArtClubAuthenticatedShell(
-                        artViewModel = artViewModel,
-                        communityViewModel = communityViewModel,
-                        authRepository = authRepository,
-                        preferencesStore = preferencesStore,
-                        timeoutMinutes = prefs.sessionTimeoutMinutes,
-                        onSessionExpired = {
-                            sessionExpiredNotice = true
-                        },
-                        onToggleLanguage = toggleLanguage
-                    )
+                        ArtClubAuthenticatedShell(
+                            artViewModel = artViewModel,
+                            communityViewModel = communityViewModel,
+                            authRepository = authRepository,
+                            preferencesStore = preferencesStore,
+                            timeoutMinutes = prefs.sessionTimeoutMinutes,
+                            onSessionExpired = {
+                                sessionExpiredNotice = true
+                            },
+                            onToggleLanguage = toggleLanguage
+                        )
+                    }
                 }
+            }
+        }
+    }
+}
+
+private data class ArtClubServices(
+    val authRepository: AuthRepository,
+    val managementRepository: ClubManagementRepository,
+    val communityRepository: CommunityRepository
+)
+
+@Composable
+private fun FirebaseConfigMissingScreen(
+    errorDetail: String,
+    onToggleLanguage: () -> Unit
+) {
+    val isArabic = LocalLayoutDirection.current == LayoutDirection.Rtl
+    androidx.compose.material3.Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = ObsidianBlack
+    ) {
+        androidx.compose.foundation.layout.Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = if (isArabic) "ملف إعدادات Firebase مفقود" else "Firebase Configuration Missing",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MetallicGold
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+            Text(
+                text = if (isArabic) {
+                    "تم بناء ملف التثبيت بدون google-services.json. أضف GOOGLE_SERVICES_JSON في أسرار GitHub ثم أعد بناء ملف APK."
+                } else {
+                    "This APK was built without app/google-services.json. Add GOOGLE_SERVICES_JSON in GitHub Actions Secrets and rebuild the APK."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MutedLilac
+            )
+            if (errorDetail.isNotBlank()) {
+                androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+                Text(
+                    text = errorDetail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MutedLilac
+                )
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.height(20.dp))
+            androidx.compose.material3.OutlinedButton(onClick = onToggleLanguage) {
+                Text(if (isArabic) "English" else "العربية", color = MetallicGold)
             }
         }
     }
