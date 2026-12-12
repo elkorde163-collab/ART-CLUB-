@@ -28,4 +28,4 @@ dependencyResolutionManagement {
 rootProject.name = "Art Club"
 
 include(":app")
-project(":app").projectDir = file("تطبيق")
+
