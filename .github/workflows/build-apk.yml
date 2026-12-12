@@ -29,18 +29,34 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Generate Debug Keystore
+      - name: Restore or Create Stable Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          keytool -genkeypair \
-            -v \
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/debug.keystore"
+          else
+            keytool -genkeypair \
+              -v \
+              -keystore "$GITHUB_WORKSPACE/debug.keystore" \
+              -storepass android \
+              -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "::error::Keystore created but not saved. Add KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets before building again."
+            exit 1
+          fi
+
+      - name: Print SHA-1
+        run: |
+          keytool -list -v \
             -keystore "$GITHUB_WORKSPACE/debug.keystore" \
-            -storepass android \
-            -keypass android \
-            -alias androiddebugkey \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+            -storepass "$KEYSTORE_PASSWORD" \
+            -alias androiddebugkey | grep -E "SHA1:|SHA256:"
 
       - name: Build Debug APK
         run: gradle --no-daemon :app:assembleDebug
