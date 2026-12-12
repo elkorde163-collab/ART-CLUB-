@@ -12,36 +12,37 @@ permissions:
 
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Locate Flutter project
-        id: project
-        run: |
-          FILE=$(find . -name pubspec.yaml -not -path '*/.dart_tool/*' | head -n 1)
-          if [ -z "$FILE" ]; then
-            echo "Flutter project not found"
-            exit 1
-          fi
-          echo "dir=$(dirname "$FILE")" >> "$GITHUB_OUTPUT"
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
-          channel: stable
+          distribution: temurin
+          java-version: '17'
 
-      - name: Get dependencies
-        working-directory: ${{ steps.project.outputs.dir }}
-        run: flutter pub get
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
 
-      - name: Build APK
-        working-directory: ${{ steps.project.outputs.dir }}
-        run: flutter build apk --release
+      - name: Verify Project
+        run: |
+          test -f settings.gradle.kts
+          test -f build.gradle.kts
+          test -f تطبيق/build.gradle.kts
+          echo "Project files verified"
+
+      - name: Build Release APK
+        run: gradle --no-daemon :app:assembleRelease
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: NADI-EL-FAN-APK
-          path: ${{ steps.project.outputs.dir }}/build/app/outputs/flutter-apk/app-release.apk
+          path: تطبيق/build/outputs/apk/release/*.apk
+          if-no-files-found: error
