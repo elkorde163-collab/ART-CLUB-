@@ -1,0 +1,6 @@
+{
+  "name": "Art Club",
+  "description": "ART CLUB Complete Club Management & Community Platform",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

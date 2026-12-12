@@ -1,0 +1,1167 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Core Primitives & RBAC Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email == 'elkorde163@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function userDocExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedAdmin() || (userDocExists() && userData().role == 'SUPER_ADMIN' && userData().accountStatus == 'ACTIVE');
+    }
+
+    function isManagerOrAdmin() {
+      return isSuperAdmin() || (
+        userDocExists() &&
+        userData().accountStatus == 'ACTIVE' &&
+        userData().role in ['GENERAL_MANAGER', 'ADMINISTRATOR']
+      );
+    }
+
+    function isStaff() {
+      return isSuperAdmin() || (
+        userDocExists() &&
+        userData().accountStatus == 'ACTIVE' &&
+        userData().role in [
+          'SUPER_ADMIN',
+          'GENERAL_MANAGER',
+          'ADMINISTRATOR',
+          'GENERAL_SUPERVISOR',
+          'SUPERVISOR',
+          'REGISTRATION_OFFICER',
+          'REPORT_VIEWER'
+        ]
+      );
+    }
+
+    function hasPermission(perm) {
+      return isSuperAdmin() || (
+        userDocExists() &&
+        userData().accountStatus == 'ACTIVE' &&
+        userData().permissions is list &&
+        perm in userData().permissions
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    // 3. Entity Validation Helpers
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'permissions', 'accountStatus', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'uid', 'email', 'displayName', 'username', 'photoUrl', 'phone',
+               'role', 'permissions', 'departmentId', 'accountStatus',
+               'communityRestricted', 'messagingRestricted', 'failedLoginAttempts',
+               'lastLoginAt', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.uid) &&
+             isBoundedString(data.email, 3, 200) &&
+             isBoundedString(data.displayName, 1, 120) &&
+             isOptionalString(data, 'username', 60) &&
+             isOptionalString(data, 'photoUrl', 500) &&
+             isOptionalString(data, 'phone', 40) &&
+             isOptionalString(data, 'departmentId', 128) &&
+             data.role in ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ADMINISTRATOR', 'GENERAL_SUPERVISOR', 'SUPERVISOR', 'REGISTRATION_OFFICER', 'REPORT_VIEWER', 'MEMBER'] &&
+             isStringList(data.permissions, 30) &&
+             data.accountStatus in ['ACTIVE', 'SUSPENDED', 'INACTIVE'] &&
+             (!('communityRestricted' in data) || data.communityRestricted is bool) &&
+             (!('messagingRestricted' in data) || data.messagingRestricted is bool) &&
+             (!('failedLoginAttempts' in data) || (data.failedLoginAttempts is int && data.failedLoginAttempts >= 0 && data.failedLoginAttempts <= 100)) &&
+             (!('lastLoginAt' in data) || isValidTimestamp(data.lastLoginAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCommunityProfile(data) {
+      return data.keys().hasAll(['uid', 'clubScope', 'fullName', 'membershipCategory', 'accountStatus', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'uid', 'clubScope', 'fullName', 'membershipNumber', 'departmentName',
+               'membershipCategory', 'accountStatus', 'assignedSupervisorName',
+               'photoUrl', 'bio', 'online', 'showLastSeen', 'lastSeenAt',
+               'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.uid) &&
+             data.clubScope == 'ART_CLUB' &&
+             isBoundedString(data.fullName, 1, 120) &&
+             isOptionalString(data, 'membershipNumber', 32) &&
+             isOptionalString(data, 'departmentName', 100) &&
+             isBoundedString(data.membershipCategory, 1, 60) &&
+             isBoundedString(data.accountStatus, 1, 30) &&
+             isOptionalString(data, 'assignedSupervisorName', 120) &&
+             isOptionalString(data, 'photoUrl', 500) &&
+             isOptionalString(data, 'bio', 400) &&
+             (!('online' in data) || data.online is bool) &&
+             (!('showLastSeen' in data) || data.showLastSeen is bool) &&
+             (!('lastSeenAt' in data) || isValidTimestamp(data.lastSeenAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoleDefinition(data) {
+      return data.keys().hasAll(['clubScope', 'roleKey', 'nameAr', 'nameEn', 'rank', 'permissions', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['clubScope', 'roleKey', 'nameAr', 'nameEn', 'rank', 'permissions', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+             data.clubScope == 'ART_CLUB' &&
+             data.roleKey in ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ADMINISTRATOR', 'GENERAL_SUPERVISOR', 'SUPERVISOR', 'REGISTRATION_OFFICER', 'REPORT_VIEWER', 'MEMBER'] &&
+             isBoundedString(data.nameAr, 1, 80) &&
+             isBoundedString(data.nameEn, 1, 80) &&
+             data.rank is int && data.rank >= 1 && data.rank <= 100 &&
+             isStringList(data.permissions, 30) &&
+             isOptionalString(data, 'updatedByUid', 128) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCounter(data) {
+      return data.keys().hasAll(['prefix', 'nextNumber', 'updatedAt']) &&
+             data.keys().hasOnly(['prefix', 'nextNumber', 'updatedAt']) &&
+             isBoundedString(data.prefix, 1, 16) &&
+             data.nextNumber is int && data.nextNumber >= 1 && data.nextNumber <= 9999999 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll([
+               'membershipNumber', 'fullName', 'username', 'phone', 'email',
+               'registrationDate', 'registrationTime', 'membershipType',
+               'status', 'archived', 'createdByUid', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'membershipNumber', 'fullName', 'username', 'photoUrl', 'phone', 'email',
+               'dateOfBirth', 'registrationDate', 'registrationTime', 'membershipType',
+               'departmentId', 'departmentName', 'supervisorId', 'supervisorName',
+               'status', 'notes', 'archived', 'linkedUserId', 'createdByUid',
+               'lastActivityAt', 'renewalDate', 'createdAt', 'updatedAt'
+             ]) &&
+             data.membershipNumber is string && data.membershipNumber.matches('^ART-[0-9]{6,}$') &&
+             isBoundedString(data.fullName, 2, 120) &&
+             isBoundedString(data.username, 2, 60) &&
+             isOptionalString(data, 'photoUrl', 500) &&
+             isBoundedString(data.phone, 4, 40) &&
+             isBoundedString(data.email, 3, 200) &&
+             isOptionalString(data, 'dateOfBirth', 32) &&
+             isBoundedString(data.registrationDate, 4, 32) &&
+             isBoundedString(data.registrationTime, 2, 32) &&
+             isBoundedString(data.membershipType, 1, 60) &&
+             isOptionalString(data, 'departmentId', 128) &&
+             isOptionalString(data, 'departmentName', 100) &&
+             isOptionalString(data, 'supervisorId', 128) &&
+             isOptionalString(data, 'supervisorName', 120) &&
+             data.status in ['ACTIVE', 'SUSPENDED', 'EXPIRED', 'ARCHIVED'] &&
+             isOptionalString(data, 'notes', 1000) &&
+             data.archived is bool &&
+             isOptionalString(data, 'linkedUserId', 128) &&
+             isValidId(data.createdByUid) &&
+             (!('lastActivityAt' in data) || isValidTimestamp(data.lastActivityAt)) &&
+             isOptionalString(data, 'renewalDate', 32) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSupervisor(data) {
+      return data.keys().hasAll([
+               'supervisorCode', 'fullName', 'username', 'phone', 'email',
+               'appointmentDate', 'permissionLevel', 'accountStatus',
+               'registeredMembersCount', 'createdByUid', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'supervisorCode', 'fullName', 'username', 'photoUrl', 'phone', 'email',
+               'appointmentDate', 'departmentId', 'departmentName', 'permissionLevel',
+               'permissions', 'accountStatus', 'registeredMembersCount',
+               'linkedUserId', 'createdByUid', 'lastLoginAt', 'createdAt', 'updatedAt'
+             ]) &&
+             isBoundedString(data.supervisorCode, 3, 32) &&
+             isBoundedString(data.fullName, 2, 120) &&
+             isBoundedString(data.username, 2, 60) &&
+             isOptionalString(data, 'photoUrl', 500) &&
+             isBoundedString(data.phone, 4, 40) &&
+             isBoundedString(data.email, 3, 200) &&
+             isBoundedString(data.appointmentDate, 4, 32) &&
+             isOptionalString(data, 'departmentId', 128) &&
+             isOptionalString(data, 'departmentName', 100) &&
+             isBoundedString(data.permissionLevel, 2, 60) &&
+             (!('permissions' in data) || isStringList(data.permissions, 30)) &&
+             data.accountStatus in ['ACTIVE', 'INACTIVE', 'SUSPENDED'] &&
+             data.registeredMembersCount is int && data.registeredMembersCount >= 0 &&
+             isOptionalString(data, 'linkedUserId', 128) &&
+             isValidId(data.createdByUid) &&
+             (!('lastLoginAt' in data) || isValidTimestamp(data.lastLoginAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMembershipApplication(data) {
+      return data.keys().hasAll([
+               'applicantName', 'username', 'phone', 'email',
+               'applicationDate', 'applicationTime', 'status',
+               'submittedByUid', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'applicantName', 'username', 'phone', 'email', 'photoUrl',
+               'applicationDate', 'applicationTime', 'membershipType',
+               'departmentId', 'departmentName', 'assignedSupervisorId',
+               'assignedSupervisorName', 'status', 'notes',
+               'generatedMembershipNumber', 'submittedByUid', 'createdAt', 'updatedAt'
+             ]) &&
+             isBoundedString(data.applicantName, 2, 120) &&
+             isBoundedString(data.username, 2, 60) &&
+             isBoundedString(data.phone, 4, 40) &&
+             isBoundedString(data.email, 3, 200) &&
+             isOptionalString(data, 'photoUrl', 500) &&
+             isBoundedString(data.applicationDate, 4, 32) &&
+             isBoundedString(data.applicationTime, 2, 32) &&
+             isOptionalString(data, 'membershipType', 60) &&
+             isOptionalString(data, 'departmentId', 128) &&
+             isOptionalString(data, 'departmentName', 100) &&
+             isOptionalString(data, 'assignedSupervisorId', 128) &&
+             isOptionalString(data, 'assignedSupervisorName', 120) &&
+             data.status in ['NEW', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'NEEDS_INFO'] &&
+             isOptionalString(data, 'notes', 1000) &&
+             isOptionalString(data, 'generatedMembershipNumber', 32) &&
+             isValidId(data.submittedByUid) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDepartment(data) {
+      return data.keys().hasAll(['clubScope', 'nameAr', 'nameEn', 'kind', 'memberCount', 'active', 'createdByUid', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'clubScope', 'nameAr', 'nameEn', 'description', 'kind',
+               'headSupervisorId', 'headSupervisorName', 'memberCount',
+               'active', 'createdByUid', 'createdAt', 'updatedAt'
+             ]) &&
+             data.clubScope == 'ART_CLUB' &&
+             isBoundedString(data.nameAr, 1, 100) &&
+             isBoundedString(data.nameEn, 1, 100) &&
+             isOptionalString(data, 'description', 500) &&
+             data.kind in ['DEPARTMENT', 'GROUP'] &&
+             isOptionalString(data, 'headSupervisorId', 128) &&
+             isOptionalString(data, 'headSupervisorName', 120) &&
+             data.memberCount is int && data.memberCount >= 0 &&
+             data.active is bool &&
+             isValidId(data.createdByUid) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMembershipCard(data) {
+      return data.keys().hasAll([
+               'memberId', 'membershipNumber', 'fullName', 'membershipCategory',
+               'registrationDate', 'status', 'qrPayload', 'issuedByUid',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'memberId', 'membershipNumber', 'fullName', 'membershipCategory',
+               'registrationDate', 'status', 'qrPayload', 'photoUrl',
+               'issuedByUid', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.memberId) &&
+             isBoundedString(data.membershipNumber, 4, 32) &&
+             isBoundedString(data.fullName, 2, 120) &&
+             isBoundedString(data.membershipCategory, 1, 60) &&
+             isBoundedString(data.registrationDate, 4, 32) &&
+             isBoundedString(data.status, 1, 30) &&
+             isBoundedString(data.qrPayload, 5, 500) &&
+             isOptionalString(data, 'photoUrl', 500) &&
+             isValidId(data.issuedByUid) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll([
+               'actorUid', 'actorName', 'actorRole', 'actionType',
+               'targetType', 'operationResult', 'dateText', 'timeText', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'actorUid', 'actorName', 'actorRole', 'actionType',
+               'targetType', 'targetId', 'targetName', 'previousValue',
+               'newValue', 'operationResult', 'dateText', 'timeText', 'createdAt'
+             ]) &&
+             isValidId(data.actorUid) &&
+             data.actorUid == request.auth.uid &&
+             isBoundedString(data.actorName, 1, 120) &&
+             isBoundedString(data.actorRole, 1, 60) &&
+             isBoundedString(data.actionType, 2, 80) &&
+             isBoundedString(data.targetType, 2, 60) &&
+             isOptionalString(data, 'targetId', 128) &&
+             isOptionalString(data, 'targetName', 150) &&
+             isOptionalString(data, 'previousValue', 500) &&
+             isOptionalString(data, 'newValue', 500) &&
+             data.operationResult in ['SUCCESS', 'FAILURE', 'DENIED'] &&
+             isBoundedString(data.dateText, 4, 32) &&
+             isBoundedString(data.timeText, 2, 32) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['recipientUid', 'isGlobal', 'category', 'title', 'body', 'readByUids', 'senderUid', 'createdAt']) &&
+             data.keys().hasOnly(['recipientUid', 'isGlobal', 'category', 'title', 'body', 'referenceId', 'readByUids', 'senderUid', 'createdAt']) &&
+             isBoundedString(data.recipientUid, 1, 128) &&
+             data.isGlobal is bool &&
+             isBoundedString(data.category, 2, 60) &&
+             isBoundedString(data.title, 1, 160) &&
+             isBoundedString(data.body, 1, 600) &&
+             isOptionalString(data, 'referenceId', 128) &&
+             isStringList(data.readByUids, 200) &&
+             isValidId(data.senderUid) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll([
+               'type', 'groupCategory', 'title', 'isPublicClubChannel',
+               'participantUids', 'adminUids', 'moderatorUids', 'mutedByUids',
+               'archivedByUids', 'restricted', 'createdByUid', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'type', 'groupCategory', 'title', 'description', 'photoUrl',
+               'departmentId', 'isPublicClubChannel', 'participantUids',
+               'adminUids', 'moderatorUids', 'mutedByUids', 'archivedByUids',
+               'restricted', 'pinnedMessageId', 'pinnedMessageText',
+               'lastMessageText', 'lastMessageSenderName', 'createdByUid',
+               'lastMessageAt', 'createdAt', 'updatedAt'
+             ]) &&
+             data.type in ['GROUP', 'PRIVATE', 'SUPPORT'] &&
+             data.groupCategory in ['OFFICIAL_CLUB', 'DEPARTMENT', 'SUPERVISOR_ONLY', 'ADMINISTRATION', 'CUSTOM', 'PRIVATE_DM'] &&
+             isBoundedString(data.title, 1, 140) &&
+             isOptionalString(data, 'description', 400) &&
+             isOptionalString(data, 'photoUrl', 500) &&
+             isOptionalString(data, 'departmentId', 128) &&
+             data.isPublicClubChannel is bool &&
+             isStringList(data.participantUids, 200) &&
+             isStringList(data.adminUids, 50) &&
+             isStringList(data.moderatorUids, 50) &&
+             isStringList(data.mutedByUids, 200) &&
+             isStringList(data.archivedByUids, 200) &&
+             data.restricted is bool &&
+             isOptionalString(data, 'pinnedMessageId', 128) &&
+             isOptionalString(data, 'pinnedMessageText', 300) &&
+             isOptionalString(data, 'lastMessageText', 400) &&
+             isOptionalString(data, 'lastMessageSenderName', 120) &&
+             isValidId(data.createdByUid) &&
+             (!('lastMessageAt' in data) || isValidTimestamp(data.lastMessageAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+               'conversationId', 'participantUids', 'isPublicClubChannel',
+               'senderUid', 'senderName', 'text', 'readByUids',
+               'edited', 'deleted', 'pinned', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'conversationId', 'participantUids', 'isPublicClubChannel',
+               'senderUid', 'senderName', 'senderPhotoUrl', 'text',
+               'attachmentType', 'attachmentUrl', 'attachmentName',
+               'replyToMessageId', 'replyToSnippet', 'forwardedFrom',
+               'reactions', 'readByUids', 'edited', 'deleted', 'pinned',
+               'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.conversationId) &&
+             isStringList(data.participantUids, 200) &&
+             data.isPublicClubChannel is bool &&
+             isValidId(data.senderUid) &&
+             isBoundedString(data.senderName, 1, 120) &&
+             isOptionalString(data, 'senderPhotoUrl', 500) &&
+             isBoundedString(data.text, 0, 2000) &&
+             isOptionalString(data, 'attachmentType', 40) &&
+             isOptionalString(data, 'attachmentUrl', 1000) &&
+             isOptionalString(data, 'attachmentName', 200) &&
+             isOptionalString(data, 'replyToMessageId', 128) &&
+             isOptionalString(data, 'replyToSnippet', 250) &&
+             isOptionalString(data, 'forwardedFrom', 120) &&
+             (!('reactions' in data) || data.reactions is map) &&
+             isStringList(data.readByUids, 200) &&
+             data.edited is bool &&
+             data.deleted is bool &&
+             data.pinned is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCommunicationAssignment(data) {
+      return data.keys().hasAll(['supervisorUid', 'supervisorName', 'memberName', 'assignmentType', 'status', 'assignedByUid', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'supervisorUid', 'supervisorName', 'memberId', 'memberName',
+               'memberUid', 'departmentId', 'assignmentType', 'conversationId',
+               'status', 'notes', 'assignedByUid', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.supervisorUid) &&
+             isBoundedString(data.supervisorName, 1, 120) &&
+             isOptionalString(data, 'memberId', 128) &&
+             isBoundedString(data.memberName, 1, 120) &&
+             isOptionalString(data, 'memberUid', 128) &&
+             isOptionalString(data, 'departmentId', 128) &&
+             data.assignmentType in ['ONE_TO_ONE', 'SUPERVISOR_GROUP', 'SUPPORT_THREAD', 'RESTRICTED'] &&
+             isOptionalString(data, 'conversationId', 128) &&
+             data.status in ['ACTIVE', 'TRANSFERRED', 'REVOKED'] &&
+             isOptionalString(data, 'notes', 500) &&
+             isValidId(data.assignedByUid) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidClubEvent(data) {
+      return data.keys().hasAll([
+               'clubScope', 'title', 'description', 'category', 'publicationDate',
+               'eventDate', 'startTime', 'endTime', 'location', 'onlineMeeting',
+               'publisherUid', 'publisherName', 'approvalRequired', 'maxCapacity',
+               'registeredCount', 'interestedUids', 'favoriteUids', 'status',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'clubScope', 'title', 'description', 'posterUrl', 'category',
+               'publicationDate', 'eventDate', 'startTime', 'endTime', 'location',
+               'onlineMeeting', 'meetingLink', 'publisherUid', 'publisherName',
+               'targetAudience', 'approvalRequired', 'maxCapacity', 'registeredCount',
+               'interestedUids', 'favoriteUids', 'status', 'instructions',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.clubScope == 'ART_CLUB' &&
+             isBoundedString(data.title, 2, 160) &&
+             isBoundedString(data.description, 2, 2500) &&
+             isOptionalString(data, 'posterUrl', 500) &&
+             isBoundedString(data.category, 1, 80) &&
+             isBoundedString(data.publicationDate, 4, 32) &&
+             isBoundedString(data.eventDate, 4, 32) &&
+             isBoundedString(data.startTime, 2, 32) &&
+             isBoundedString(data.endTime, 2, 32) &&
+             isBoundedString(data.location, 1, 200) &&
+             data.onlineMeeting is bool &&
+             isOptionalString(data, 'meetingLink', 500) &&
+             isValidId(data.publisherUid) &&
+             isBoundedString(data.publisherName, 1, 120) &&
+             isOptionalString(data, 'targetAudience', 120) &&
+             data.approvalRequired is bool &&
+             data.maxCapacity is int && data.maxCapacity >= 1 && data.maxCapacity <= 100000 &&
+             data.registeredCount is int && data.registeredCount >= 0 &&
+             isStringList(data.interestedUids, 500) &&
+             isStringList(data.favoriteUids, 500) &&
+             data.status in ['DRAFT', 'PUBLISHED', 'UPCOMING', 'ONGOING', 'COMPLETED', 'CANCELLED'] &&
+             isOptionalString(data, 'instructions', 1000) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEventRegistration(data) {
+      return data.keys().hasAll(['eventId', 'userId', 'userName', 'status', 'attended', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'eventId', 'userId', 'userName', 'membershipNumber', 'status',
+               'attended', 'rating', 'feedback', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.eventId) &&
+             isValidId(data.userId) &&
+             isBoundedString(data.userName, 1, 120) &&
+             isOptionalString(data, 'membershipNumber', 32) &&
+             data.status in ['REGISTERED', 'WAITLIST', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'CANCELLED'] &&
+             data.attended is bool &&
+             (!('rating' in data) || (data.rating is int && data.rating >= 0 && data.rating <= 5)) &&
+             isOptionalString(data, 'feedback', 600) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEventComment(data) {
+      return data.keys().hasAll(['eventId', 'authorUid', 'authorName', 'text', 'createdAt']) &&
+             data.keys().hasOnly(['eventId', 'authorUid', 'authorName', 'text', 'createdAt']) &&
+             isValidId(data.eventId) &&
+             isValidId(data.authorUid) &&
+             data.authorUid == request.auth.uid &&
+             isBoundedString(data.authorName, 1, 120) &&
+             isBoundedString(data.text, 1, 800) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll([
+               'clubScope', 'title', 'content', 'category', 'pinned',
+               'publisherUid', 'publisherName', 'readByUids', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'clubScope', 'title', 'content', 'imageUrl', 'category',
+               'targetDepartmentId', 'targetDepartmentName', 'pinned',
+               'scheduledDate', 'expirationDate', 'publisherUid', 'publisherName',
+               'readByUids', 'createdAt', 'updatedAt'
+             ]) &&
+             data.clubScope == 'ART_CLUB' &&
+             isBoundedString(data.title, 2, 180) &&
+             isBoundedString(data.content, 2, 3000) &&
+             isOptionalString(data, 'imageUrl', 500) &&
+             isBoundedString(data.category, 1, 80) &&
+             isOptionalString(data, 'targetDepartmentId', 128) &&
+             isOptionalString(data, 'targetDepartmentName', 100) &&
+             data.pinned is bool &&
+             isOptionalString(data, 'scheduledDate', 32) &&
+             isOptionalString(data, 'expirationDate', 32) &&
+             isValidId(data.publisherUid) &&
+             isBoundedString(data.publisherName, 1, 120) &&
+             isStringList(data.readByUids, 500) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidContentReport(data) {
+      return data.keys().hasAll(['reporterUid', 'reporterName', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'reporterUid', 'reporterName', 'targetType', 'targetId', 'conversationId',
+               'reportedUid', 'reportedName', 'snippet', 'reason', 'status',
+               'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.reporterUid) &&
+             isBoundedString(data.reporterName, 1, 120) &&
+             data.targetType in ['MESSAGE', 'POST', 'USER'] &&
+             isBoundedString(data.targetId, 1, 128) &&
+             isOptionalString(data, 'conversationId', 128) &&
+             isOptionalString(data, 'reportedUid', 128) &&
+             isOptionalString(data, 'reportedName', 120) &&
+             isOptionalString(data, 'snippet', 400) &&
+             isBoundedString(data.reason, 2, 500) &&
+             data.status in ['OPEN', 'REVIEWED', 'ACTION_TAKEN', 'DISMISSED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidModerationAction(data) {
+      return data.keys().hasAll(['moderatorUid', 'moderatorName', 'targetUid', 'targetName', 'actionType', 'reason', 'createdAt']) &&
+             data.keys().hasOnly(['moderatorUid', 'moderatorName', 'targetUid', 'targetName', 'actionType', 'reason', 'reportId', 'createdAt']) &&
+             isValidId(data.moderatorUid) &&
+             data.moderatorUid == request.auth.uid &&
+             isBoundedString(data.moderatorName, 1, 120) &&
+             isValidId(data.targetUid) &&
+             isBoundedString(data.targetName, 1, 120) &&
+             data.actionType in ['WARNING', 'MUTE', 'RESTRICT_MESSAGING', 'SUSPEND_COMMUNITY', 'REMOVE_CONTENT'] &&
+             isBoundedString(data.reason, 2, 500) &&
+             isOptionalString(data, 'reportId', 128) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidBackupRecord(data) {
+      return data.keys().hasAll(['backupName', 'createdByUid', 'createdByName', 'membersCount', 'supervisorsCount', 'eventsCount', 'departmentsCount', 'snapshotJson', 'status', 'createdAt']) &&
+             data.keys().hasOnly(['backupName', 'createdByUid', 'createdByName', 'membersCount', 'supervisorsCount', 'eventsCount', 'departmentsCount', 'snapshotJson', 'status', 'createdAt']) &&
+             isBoundedString(data.backupName, 2, 160) &&
+             isValidId(data.createdByUid) &&
+             isBoundedString(data.createdByName, 1, 120) &&
+             data.membersCount is int && data.membersCount >= 0 &&
+             data.supervisorsCount is int && data.supervisorsCount >= 0 &&
+             data.eventsCount is int && data.eventsCount >= 0 &&
+             data.departmentsCount is int && data.departmentsCount >= 0 &&
+             data.snapshotJson is string && data.snapshotJson.size() <= 700000 &&
+             isBoundedString(data.status, 2, 40) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidClubSettings(data) {
+      return data.keys().hasAll(['clubName', 'slogan', 'membershipCategories', 'sessionTimeoutMinutes', 'defaultLanguage', 'notificationsEnabled', 'allowMemberToMemberChat', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'clubName', 'slogan', 'logoUrl', 'primaryAccentHex', 'secondaryAccentHex',
+               'membershipCategories', 'autoApproveRegistrations', 'requireSupervisorAssignment',
+               'backupSchedule', 'sessionTimeoutMinutes', 'defaultLanguage',
+               'notificationsEnabled', 'allowMemberToMemberChat', 'whoCanCreateGroups',
+               'updatedByUid', 'updatedAt'
+             ]) &&
+             isBoundedString(data.clubName, 2, 120) &&
+             isBoundedString(data.slogan, 2, 250) &&
+             isOptionalString(data, 'logoUrl', 500) &&
+             isOptionalString(data, 'primaryAccentHex', 16) &&
+             isOptionalString(data, 'secondaryAccentHex', 16) &&
+             isStringList(data.membershipCategories, 20) &&
+             (!('autoApproveRegistrations' in data) || data.autoApproveRegistrations is bool) &&
+             (!('requireSupervisorAssignment' in data) || data.requireSupervisorAssignment is bool) &&
+             isOptionalString(data, 'backupSchedule', 40) &&
+             data.sessionTimeoutMinutes is int && data.sessionTimeoutMinutes >= 1 && data.sessionTimeoutMinutes <= 1440 &&
+             data.defaultLanguage in ['ar', 'en'] &&
+             data.notificationsEnabled is bool &&
+             data.allowMemberToMemberChat is bool &&
+             isOptionalString(data, 'whoCanCreateGroups', 40) &&
+             isOptionalString(data, 'updatedByUid', 128) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // 4. Collection Rules
+
+    // Users: Strict PII isolation & anti-privilege-escalation
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isStaff());
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || isStaff() || existing().uid == request.auth.uid);
+
+      allow create: if isValidId(userId) &&
+                       isSignedIn() &&
+                       isValidUserAccount(incoming()) &&
+                       incoming().uid == userId &&
+                       (
+                         (
+                           request.auth.uid == userId &&
+                           (
+                             (isBootstrappedAdmin() && incoming().role == 'SUPER_ADMIN') ||
+                             (incoming().role == 'MEMBER' && incoming().permissions.size() == 0 && incoming().accountStatus == 'ACTIVE')
+                           )
+                         ) ||
+                         (
+                           hasPermission('ADD_SUPERVISORS') &&
+                           incoming().role != 'SUPER_ADMIN'
+                         )
+                       );
+
+      allow update: if isValidId(userId) &&
+                       isSignedIn() &&
+                       isValidUserAccount(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Owner profile & login telemetry update (cannot elevate role/permissions/status)
+                         (
+                           request.auth.uid == userId &&
+                           incoming().role == existing().role &&
+                           incoming().permissions == existing().permissions &&
+                           incoming().accountStatus == existing().accountStatus &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'username', 'photoUrl', 'phone', 'lastLoginAt', 'failedLoginAttempts', 'updatedAt'])
+                         ) ||
+                         // SuperAdmin or AssignPermissions (non-SuperAdmin cannot assign SUPER_ADMIN)
+                         (
+                           (isSuperAdmin() || (hasPermission('ASSIGN_PERMISSIONS') && incoming().role != 'SUPER_ADMIN' && existing().role != 'SUPER_ADMIN')) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['role', 'permissions', 'departmentId', 'accountStatus', 'communityRestricted', 'messagingRestricted', 'updatedAt'])
+                         ) ||
+                         // Moderation restrictions
+                         (
+                           isManagerOrAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['communityRestricted', 'messagingRestricted', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isValidId(userId) && isSuperAdmin() && userId != request.auth.uid;
+    }
+
+    // Community Profiles (Non-PII)
+    match /community_profiles/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn() && existing().clubScope == 'ART_CLUB';
+
+      allow create: if isValidId(userId) &&
+                       isSignedIn() &&
+                       isValidCommunityProfile(incoming()) &&
+                       incoming().uid == userId &&
+                       (request.auth.uid == userId || hasPermission('ADD_MEMBERS'));
+
+      allow update: if isValidId(userId) &&
+                       isSignedIn() &&
+                       isValidCommunityProfile(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           request.auth.uid == userId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'photoUrl', 'bio', 'online', 'showLastSeen', 'lastSeenAt', 'updatedAt'])
+                         ) ||
+                         hasPermission('EDIT_MEMBERS')
+                       );
+
+      allow delete: if isValidId(userId) && hasPermission('DELETE_MEMBERS');
+    }
+
+    // Roles & Permission Matrix
+    match /roles/{roleId} {
+      allow get: if isValidId(roleId) && isSignedIn();
+      allow list: if isSignedIn() && existing().clubScope == 'ART_CLUB';
+
+      allow create: if isValidId(roleId) &&
+                       isSignedIn() &&
+                       isValidRoleDefinition(incoming()) &&
+                       (isSuperAdmin() || hasPermission('ASSIGN_PERMISSIONS'));
+
+      allow update: if isValidId(roleId) &&
+                       isSignedIn() &&
+                       isValidRoleDefinition(incoming()) &&
+                       incoming().roleKey == existing().roleKey &&
+                       incoming().createdAt == existing().createdAt &&
+                       (isSuperAdmin() || (hasPermission('ASSIGN_PERMISSIONS') && existing().roleKey != 'SUPER_ADMIN'));
+
+      allow delete: if false;
+    }
+
+    // Atomic Membership Number Counters (strictly monotonic)
+    match /counters/{counterId} {
+      allow get: if isValidId(counterId) && isSignedIn() && (isStaff() || hasPermission('ADD_MEMBERS'));
+      allow list: if false;
+
+      allow create: if isValidId(counterId) &&
+                       isSignedIn() &&
+                       isValidCounter(incoming()) &&
+                       incoming().nextNumber in [1, 2] &&
+                       (isSuperAdmin() || hasPermission('ADD_MEMBERS'));
+
+      allow update: if isValidId(counterId) &&
+                       isSignedIn() &&
+                       isValidCounter(incoming()) &&
+                       incoming().prefix == existing().prefix &&
+                       incoming().nextNumber == existing().nextNumber + 1 &&
+                       (isSuperAdmin() || hasPermission('ADD_MEMBERS'));
+
+      allow delete: if false;
+    }
+
+    // Club Members (PII-protected; permanent membershipNumber)
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && isSignedIn() && (hasPermission('VIEW_MEMBERS') || isStaff() || existing().linkedUserId == request.auth.uid);
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || hasPermission('VIEW_MEMBERS') || isStaff() || existing().linkedUserId == request.auth.uid);
+
+      allow create: if isValidId(memberId) &&
+                       isSignedIn() &&
+                       isValidMember(incoming()) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       hasPermission('ADD_MEMBERS');
+
+      allow update: if isValidId(memberId) &&
+                       isSignedIn() &&
+                       isValidMember(incoming()) &&
+                       incoming().membershipNumber == existing().membershipNumber &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         hasPermission('EDIT_MEMBERS') ||
+                         hasPermission('ARCHIVE_MEMBERS')
+                       );
+
+      allow delete: if isValidId(memberId) && isSignedIn() && hasPermission('DELETE_MEMBERS');
+    }
+
+    // Supervisors (PII-protected)
+    match /supervisors/{supervisorId} {
+      allow get: if isValidId(supervisorId) && isSignedIn() && (hasPermission('VIEW_SUPERVISORS') || isStaff() || existing().linkedUserId == request.auth.uid);
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || hasPermission('VIEW_SUPERVISORS') || isStaff());
+
+      allow create: if isValidId(supervisorId) &&
+                       isSignedIn() &&
+                       isValidSupervisor(incoming()) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       hasPermission('ADD_SUPERVISORS');
+
+      allow update: if isValidId(supervisorId) &&
+                       isSignedIn() &&
+                       isValidSupervisor(incoming()) &&
+                       incoming().supervisorCode == existing().supervisorCode &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         hasPermission('EDIT_SUPERVISORS') ||
+                         (
+                           hasPermission('ADD_MEMBERS') &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['registeredMembersCount', 'updatedAt']) &&
+                           incoming().registeredMembersCount == existing().registeredMembersCount + 1
+                         )
+                       );
+
+      allow delete: if isValidId(supervisorId) && isSignedIn() && hasPermission('DELETE_SUPERVISORS');
+    }
+
+    // Membership Applications
+    match /membership_applications/{applicationId} {
+      allow get: if isValidId(applicationId) && isSignedIn() && (hasPermission('VIEW_REGISTRATIONS') || isStaff() || existing().submittedByUid == request.auth.uid);
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || hasPermission('VIEW_REGISTRATIONS') || isStaff() || existing().submittedByUid == request.auth.uid);
+
+      allow create: if isValidId(applicationId) &&
+                       isSignedIn() &&
+                       isValidMembershipApplication(incoming()) &&
+                       incoming().submittedByUid == request.auth.uid &&
+                       incoming().status == 'NEW';
+
+      allow update: if isValidId(applicationId) &&
+                       isSignedIn() &&
+                       isValidMembershipApplication(incoming()) &&
+                       incoming().submittedByUid == existing().submittedByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (hasPermission('ADD_MEMBERS') || hasPermission('EDIT_MEMBERS') || isManagerOrAdmin())
+                       );
+
+      allow delete: if isValidId(applicationId) && isSignedIn() && hasPermission('DELETE_MEMBERS');
+    }
+
+    // Departments & Groups
+    match /departments/{departmentId} {
+      allow get: if isValidId(departmentId) && isSignedIn();
+      allow list: if isSignedIn() && existing().clubScope == 'ART_CLUB';
+
+      allow create: if isValidId(departmentId) &&
+                       isSignedIn() &&
+                       isValidDepartment(incoming()) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       hasPermission('MANAGE_DEPARTMENTS');
+
+      allow update: if isValidId(departmentId) &&
+                       isSignedIn() &&
+                       isValidDepartment(incoming()) &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         hasPermission('MANAGE_DEPARTMENTS') ||
+                         (hasPermission('ADD_MEMBERS') && incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'updatedAt']))
+                       );
+
+      allow delete: if isValidId(departmentId) && isSignedIn() && hasPermission('MANAGE_DEPARTMENTS');
+    }
+
+    // Digital Membership Cards
+    match /membership_cards/{cardId} {
+      allow get: if isValidId(cardId) && isSignedIn();
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || isStaff() || existing().issuedByUid == request.auth.uid);
+
+      allow create: if isValidId(cardId) &&
+                       isSignedIn() &&
+                       isValidMembershipCard(incoming()) &&
+                       incoming().issuedByUid == request.auth.uid &&
+                       (hasPermission('ADD_MEMBERS') || hasPermission('VIEW_MEMBERS') || isStaff());
+
+      allow update: if isValidId(cardId) &&
+                       isSignedIn() &&
+                       isValidMembershipCard(incoming()) &&
+                       incoming().membershipNumber == existing().membershipNumber &&
+                       incoming().createdAt == existing().createdAt &&
+                       (hasPermission('EDIT_MEMBERS') || isManagerOrAdmin());
+
+      allow delete: if isValidId(cardId) && isSignedIn() && hasPermission('DELETE_MEMBERS');
+    }
+
+    // Immutable Activity & Audit Logs
+    match /activity_logs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (hasPermission('ACCESS_LOGS') || isStaff());
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || hasPermission('ACCESS_LOGS') || isStaff());
+
+      allow create: if isValidId(logId) &&
+                       isSignedIn() &&
+                       isValidActivityLog(incoming());
+
+      // Strictly immutable against unauthorized modification or deletion
+      allow update, delete: if false;
+    }
+
+    // Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().recipientUid == request.auth.uid || existing().isGlobal == true || isStaff());
+      allow list: if isSignedIn() && (existing().recipientUid == request.auth.uid || existing().isGlobal == true);
+
+      allow create: if isValidId(notificationId) &&
+                       isSignedIn() &&
+                       isValidNotification(incoming()) &&
+                       incoming().senderUid == request.auth.uid;
+
+      allow update: if isValidId(notificationId) &&
+                       isSignedIn() &&
+                       isValidNotification(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().senderUid == existing().senderUid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['readByUids']);
+
+      allow delete: if isValidId(notificationId) && isSignedIn() && (existing().recipientUid == request.auth.uid || isSuperAdmin());
+    }
+
+    // Group & Private Conversations
+    match /conversations/{conversationId} {
+      allow get: if isValidId(conversationId) && isSignedIn() && (
+        request.auth.uid in existing().participantUids ||
+        existing().isPublicClubChannel == true
+      );
+
+      allow list: if isSignedIn() && (
+        request.auth.uid in existing().participantUids ||
+        existing().isPublicClubChannel == true
+      );
+
+      allow create: if isValidId(conversationId) &&
+                       isSignedIn() &&
+                       isValidConversation(incoming()) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       request.auth.uid in incoming().participantUids;
+
+      allow update: if isValidId(conversationId) &&
+                       isSignedIn() &&
+                       isValidConversation(incoming()) &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Any participant can post lastMessage preview or mute/archive for themselves
+                         (
+                           (request.auth.uid in existing().participantUids || existing().isPublicClubChannel == true) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageText', 'lastMessageSenderName', 'lastMessageAt', 'mutedByUids', 'archivedByUids', 'participantUids', 'updatedAt'])
+                         ) ||
+                         // Group admin/moderator or club admin can manage group settings/members/pin
+                         (
+                           (request.auth.uid in existing().adminUids || request.auth.uid in existing().moderatorUids || isManagerOrAdmin()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'photoUrl', 'participantUids', 'adminUids', 'moderatorUids', 'restricted', 'pinnedMessageId', 'pinnedMessageText', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isValidId(conversationId) && isSignedIn() && (request.auth.uid in existing().adminUids || isSuperAdmin());
+
+      // Messages Subcollection
+      match /messages/{messageId} {
+        allow get: if isValidId(conversationId) && isValidId(messageId) && isSignedIn() && (
+          request.auth.uid in existing().participantUids ||
+          existing().isPublicClubChannel == true
+        );
+
+        allow list: if isValidId(conversationId) && isSignedIn() && (
+          request.auth.uid in existing().participantUids ||
+          existing().isPublicClubChannel == true
+        );
+
+        allow create: if isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         isSignedIn() &&
+                         isValidChatMessage(incoming()) &&
+                         incoming().conversationId == conversationId &&
+                         incoming().senderUid == request.auth.uid &&
+                         (request.auth.uid in incoming().participantUids || incoming().isPublicClubChannel == true) &&
+                         (!userDocExists() || !('messagingRestricted' in userData()) || userData().messagingRestricted == false);
+
+        allow update: if isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         isSignedIn() &&
+                         isValidChatMessage(incoming()) &&
+                         incoming().conversationId == existing().conversationId &&
+                         incoming().senderUid == existing().senderUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Sender edits or deletes own message
+                           (
+                             existing().senderUid == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['text', 'edited', 'deleted', 'updatedAt'])
+                           ) ||
+                           // Participant reacts or marks read
+                           (
+                             (request.auth.uid in existing().participantUids || existing().isPublicClubChannel == true) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['reactions', 'readByUids', 'updatedAt'])
+                           ) ||
+                           // Moderator/admin pins or moderates message
+                           (
+                             isStaff() &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'deleted', 'text', 'updatedAt'])
+                           )
+                         );
+
+        allow delete: if isValidId(conversationId) && isValidId(messageId) && isSignedIn() && (existing().senderUid == request.auth.uid || isSuperAdmin());
+      }
+    }
+
+    // Administrative Private Communication Assignments
+    match /communication_assignments/{assignmentId} {
+      allow get: if isValidId(assignmentId) && isSignedIn() && (isStaff() || existing().supervisorUid == request.auth.uid || existing().memberUid == request.auth.uid);
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || isStaff() || existing().supervisorUid == request.auth.uid || existing().memberUid == request.auth.uid);
+
+      allow create: if isValidId(assignmentId) &&
+                       isSignedIn() &&
+                       isValidCommunicationAssignment(incoming()) &&
+                       incoming().assignedByUid == request.auth.uid &&
+                       isManagerOrAdmin();
+
+      allow update: if isValidId(assignmentId) &&
+                       isSignedIn() &&
+                       isValidCommunicationAssignment(incoming()) &&
+                       incoming().assignedByUid == existing().assignedByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isManagerOrAdmin();
+
+      allow delete: if isValidId(assignmentId) && isSignedIn() && isManagerOrAdmin();
+    }
+
+    // Events & Activities
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && isSignedIn();
+      allow list: if isSignedIn() && existing().clubScope == 'ART_CLUB';
+
+      allow create: if isValidId(eventId) &&
+                       isSignedIn() &&
+                       isValidClubEvent(incoming()) &&
+                       incoming().publisherUid == request.auth.uid &&
+                       (isStaff() || hasPermission('ADD_MEMBERS'));
+
+      allow update: if isValidId(eventId) &&
+                       isSignedIn() &&
+                       isValidClubEvent(incoming()) &&
+                       incoming().publisherUid == existing().publisherUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isStaff() ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['interestedUids', 'favoriteUids', 'registeredCount', 'updatedAt'])
+                       );
+
+      allow delete: if isValidId(eventId) && isSignedIn() && isManagerOrAdmin();
+
+      match /registrations/{regId} {
+        allow get: if isValidId(eventId) && isValidId(regId) && isSignedIn();
+        allow list: if isSignedIn() && (isBootstrappedAdmin() || isStaff() || existing().userId == request.auth.uid || existing().eventId == eventId);
+
+        allow create: if isValidId(eventId) &&
+                         isValidId(regId) &&
+                         isSignedIn() &&
+                         isValidEventRegistration(incoming()) &&
+                         incoming().eventId == eventId &&
+                         (incoming().userId == request.auth.uid || isStaff());
+
+        allow update: if isValidId(eventId) &&
+                         isValidId(regId) &&
+                         isSignedIn() &&
+                         isValidEventRegistration(incoming()) &&
+                         incoming().eventId == existing().eventId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           isStaff() ||
+                           (
+                             existing().userId == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rating', 'feedback', 'updatedAt'])
+                           )
+                         );
+
+        allow delete: if isValidId(eventId) && isValidId(regId) && isSignedIn() && (existing().userId == request.auth.uid || isStaff());
+      }
+
+      match /comments/{commentId} {
+        allow get: if isValidId(eventId) && isValidId(commentId) && isSignedIn();
+        allow list: if isSignedIn() && existing().eventId == eventId;
+
+        allow create: if isValidId(eventId) &&
+                         isValidId(commentId) &&
+                         isSignedIn() &&
+                         isValidEventComment(incoming()) &&
+                         incoming().eventId == eventId;
+
+        allow update: if false;
+        allow delete: if isValidId(eventId) && isValidId(commentId) && isSignedIn() && (existing().authorUid == request.auth.uid || isStaff());
+      }
+    }
+
+    // Official Announcements
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && isSignedIn();
+      allow list: if isSignedIn() && existing().clubScope == 'ART_CLUB';
+
+      allow create: if isValidId(announcementId) &&
+                       isSignedIn() &&
+                       isValidAnnouncement(incoming()) &&
+                       incoming().publisherUid == request.auth.uid &&
+                       isStaff();
+
+      allow update: if isValidId(announcementId) &&
+                       isSignedIn() &&
+                       isValidAnnouncement(incoming()) &&
+                       incoming().publisherUid == existing().publisherUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isStaff() ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['readByUids', 'updatedAt'])
+                       );
+
+      allow delete: if isValidId(announcementId) && isSignedIn() && isManagerOrAdmin();
+    }
+
+    // Content Reports
+    match /content_reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (isStaff() || existing().reporterUid == request.auth.uid);
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || isStaff() || existing().reporterUid == request.auth.uid);
+
+      allow create: if isValidId(reportId) &&
+                       isSignedIn() &&
+                       isValidContentReport(incoming()) &&
+                       incoming().reporterUid == request.auth.uid &&
+                       incoming().status == 'OPEN';
+
+      allow update: if isValidId(reportId) &&
+                       isSignedIn() &&
+                       isValidContentReport(incoming()) &&
+                       incoming().reporterUid == existing().reporterUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isStaff();
+
+      allow delete: if isValidId(reportId) && isSignedIn() && isSuperAdmin();
+    }
+
+    // Moderation Actions
+    match /moderation_actions/{actionId} {
+      allow get: if isValidId(actionId) && isSignedIn() && isStaff();
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || isStaff());
+
+      allow create: if isValidId(actionId) &&
+                       isSignedIn() &&
+                       isValidModerationAction(incoming()) &&
+                       isStaff();
+
+      allow update, delete: if false;
+    }
+
+    // Backups
+    match /backup_records/{backupId} {
+      allow get: if isValidId(backupId) && isSignedIn() && (hasPermission('MANAGE_BACKUPS') || isSuperAdmin());
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || hasPermission('MANAGE_BACKUPS') || isSuperAdmin());
+
+      allow create: if isValidId(backupId) &&
+                       isSignedIn() &&
+                       isValidBackupRecord(incoming()) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       (hasPermission('MANAGE_BACKUPS') || isSuperAdmin());
+
+      allow update: if false;
+      allow delete: if isValidId(backupId) && isSignedIn() && (hasPermission('MANAGE_BACKUPS') || isSuperAdmin());
+    }
+
+    // General Club Settings
+    match /club_settings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn();
+      allow list: if false;
+
+      allow create, update: if isValidId(settingId) &&
+                               isSignedIn() &&
+                               isValidClubSettings(incoming()) &&
+                               (isSuperAdmin() || hasPermission('MANAGE_SETTINGS'));
+
+      allow delete: if false;
+    }
+  }
+}
