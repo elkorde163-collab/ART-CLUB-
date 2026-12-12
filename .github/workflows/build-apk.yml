@@ -1,58 +1,41 @@
-
-name: Build NADI EL FAN APK
+name: Build ART CLUB APK
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
-
-permissions:
-  contents: read
+    branches: [ main, master ]
+  workflow_dispatch:
 
 jobs:
-  build:
+  build-apk:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
+      - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.3.1'
 
-      - name: Restore Stable Keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      - name: Restore debug keystore
         run: |
-          test -n "$KEYSTORE_BASE64"
-          test -n "$KEYSTORE_PASSWORD"
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/debug.keystore"
-
-      - name: Verify Signing Key
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: |
-          keytool -list -v \
-            -keystore "$GITHUB_WORKSPACE/debug.keystore" \
-            -storepass "$KEYSTORE_PASSWORD" \
-            -alias androiddebugkey | grep -E "SHA1:|SHA256:"
+          if [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          else
+            keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Build Debug APK
-        run: gradle --no-daemon :app:assembleDebug
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug
 
-      - name: Upload APK
+      - name: Upload ART CLUB APK
         uses: actions/upload-artifact@v4
         with:
-          name: NADI-EL-FAN-APK
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          name: art-club-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk

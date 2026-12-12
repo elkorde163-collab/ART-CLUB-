@@ -386,3 +386,86 @@ test("Club events, announcements, and PII isolation on members list", async () =
   // Unfiltered query on events must fail
   await assertFails(aliceDb.collection("events").get());
 });
+
+test("Founder session bootstrap succeeds end-to-end including non-existent official_art_club get check", async () => {
+  const adminDb = testEnv
+    .authenticatedContext(ADMIN_UID, {
+      email: ADMIN_EMAIL,
+      email_verified: true,
+    })
+    .firestore();
+
+  const now = tsPast(2000);
+  await assertSucceeds(adminDb.collection("users").doc(ADMIN_UID).get());
+  await assertSucceeds(
+    adminDb.collection("users").doc(ADMIN_UID).set({
+      uid: ADMIN_UID,
+      email: ADMIN_EMAIL,
+      displayName: "Founder",
+      username: "elkorde163",
+      photoUrl: "",
+      phone: "",
+      role: "SUPER_ADMIN",
+      permissions: ["VIEW_MEMBERS", "ADD_MEMBERS", "ASSIGN_PERMISSIONS"],
+      departmentId: "",
+      accountStatus: "ACTIVE",
+      communityRestricted: false,
+      messagingRestricted: false,
+      failedLoginAttempts: 0,
+      lastLoginAt: now,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(adminDb.collection("community_profiles").doc(ADMIN_UID).get());
+  await assertSucceeds(
+    adminDb.collection("community_profiles").doc(ADMIN_UID).set({
+      uid: ADMIN_UID,
+      clubScope: "ART_CLUB",
+      fullName: "Founder",
+      membershipNumber: "",
+      departmentName: "Administration",
+      membershipCategory: "Founder",
+      accountStatus: "ACTIVE",
+      assignedSupervisorName: "",
+      photoUrl: "",
+      bio: "",
+      online: true,
+      showLastSeen: true,
+      lastSeenAt: now,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Checking non-existent official_art_club before creation must succeed cleanly
+  const officialRef = adminDb.collection("conversations").doc("official_art_club");
+  await assertSucceeds(officialRef.get());
+  await assertSucceeds(
+    officialRef.set({
+      type: "GROUP",
+      groupCategory: "OFFICIAL_CLUB",
+      title: "ART CLUB Official",
+      description: "Official channel",
+      photoUrl: "",
+      departmentId: "dept_general",
+      isPublicClubChannel: true,
+      participantUids: [ADMIN_UID],
+      adminUids: [ADMIN_UID],
+      moderatorUids: [ADMIN_UID],
+      mutedByUids: [],
+      archivedByUids: [],
+      restricted: false,
+      pinnedMessageId: "",
+      pinnedMessageText: "",
+      lastMessageText: "Ready",
+      lastMessageSenderName: "Founder",
+      createdByUid: ADMIN_UID,
+      lastMessageAt: now,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+});
+

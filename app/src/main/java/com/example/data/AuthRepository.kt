@@ -201,14 +201,18 @@ class AuthRepository(
         val user = auth.currentUser ?: return Result.failure(IllegalStateException("Not authenticated"))
         val uid = user.uid
         val userDocRef = db.collection("users").document(uid)
+        var currentPath = userDocRef.path
+        var currentOp = OperationType.WRITE
         return try {
+            currentOp = OperationType.GET
             val existing = userDocRef.get().await()
-            val email = user.email?.takeIf { it.isNotBlank() } ?: "$uid@artclub.local"
-            val displayName = user.displayName?.takeIf { it.isNotBlank() } ?: email.substringBefore("@")
-            val username = email.substringBefore("@").replace(Regex("[^a-zA-Z0-9_.]"), "_").take(30)
-            val photoUrl = user.photoUrl?.toString().orEmpty()
+            val email = (user.email?.takeIf { it.isNotBlank() } ?: "$uid@artclub.local").take(200)
+            val displayName = (user.displayName?.takeIf { it.isNotBlank() } ?: email.substringBefore("@")).take(120)
+            val username = email.substringBefore("@").replace(Regex("[^a-zA-Z0-9_.]"), "_").ifBlank { "member" }.take(30)
+            val photoUrl = user.photoUrl?.toString().orEmpty().take(500)
             val isFounder = email.equals(FOUNDER_EMAIL, ignoreCase = true) && user.isEmailVerified
 
+            currentOp = OperationType.WRITE
             if (!existing.exists()) {
                 val role = if (isFounder) ClubRole.SUPER_ADMIN else ClubRole.MEMBER
                 val perms = if (isFounder) ClubPermission.allKeys else emptyList()
@@ -218,7 +222,7 @@ class AuthRepository(
                     "displayName" to displayName,
                     "username" to username,
                     "photoUrl" to photoUrl,
-                    "phone" to (user.phoneNumber ?: ""),
+                    "phone" to (user.phoneNumber ?: "").take(40),
                     "role" to role.key,
                     "permissions" to perms,
                     "departmentId" to "",
@@ -231,6 +235,15 @@ class AuthRepository(
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
                 userDocRef.set(userPayload).await()
+            } else if (isFounder && existing.getString("role") != ClubRole.SUPER_ADMIN.key) {
+                userDocRef.update(
+                    mapOf(
+                        "role" to ClubRole.SUPER_ADMIN.key,
+                        "permissions" to ClubPermission.allKeys,
+                        "accountStatus" to "ACTIVE",
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
             } else {
                 userDocRef.update(
                     mapOf(
@@ -242,7 +255,10 @@ class AuthRepository(
 
             // Ensure community profile exists
             val profileRef = db.collection("community_profiles").document(uid)
+            currentPath = profileRef.path
+            currentOp = OperationType.GET
             val profileSnap = profileRef.get().await()
+            currentOp = OperationType.WRITE
             if (!profileSnap.exists()) {
                 profileRef.set(
                     mapOf(
@@ -274,15 +290,21 @@ class AuthRepository(
             }
 
             // Seed structural club config, roles, departments, counter, and official club chat when Super Admin logs in
+            currentPath = userDocRef.path
+            currentOp = OperationType.GET
             val loadedUser = userDocRef.get().await()
                 .toObject(UserAccount::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
                 ?: UserAccount(uid = uid, email = email, displayName = displayName, role = if (isFounder) ClubRole.SUPER_ADMIN.key else ClubRole.MEMBER.key)
 
             if (loadedUser.clubRole() == ClubRole.SUPER_ADMIN || isFounder) {
+                currentPath = "seed_club_structure"
+                currentOp = OperationType.WRITE
                 seedClubStructureIfNeeded(uid, displayName)
             }
 
             // Record login audit entry
+            currentPath = "activity_logs"
+            currentOp = OperationType.CREATE
             val now = Date()
             val dateText = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
             val timeText = SimpleDateFormat("HH:mm:ss", Locale.US).format(now)
@@ -307,7 +329,7 @@ class AuthRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, userDocRef.path)
+            handleFirestoreError(e, currentOp, currentPath)
             Result.failure(e)
         }
     }

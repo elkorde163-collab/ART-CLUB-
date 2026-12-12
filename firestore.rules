@@ -749,7 +749,7 @@ service cloud.firestore {
 
     // Club Members (PII-protected; permanent membershipNumber)
     match /members/{memberId} {
-      allow get: if isValidId(memberId) && isSignedIn() && (hasPermission('VIEW_MEMBERS') || isStaff() || existing().linkedUserId == request.auth.uid);
+      allow get: if isValidId(memberId) && isSignedIn() && (hasPermission('VIEW_MEMBERS') || isStaff() || (resource != null && existing().linkedUserId == request.auth.uid));
       allow list: if isSignedIn() && (isBootstrappedAdmin() || hasPermission('VIEW_MEMBERS') || isStaff() || existing().linkedUserId == request.auth.uid);
 
       allow create: if isValidId(memberId) &&
@@ -774,7 +774,7 @@ service cloud.firestore {
 
     // Supervisors (PII-protected)
     match /supervisors/{supervisorId} {
-      allow get: if isValidId(supervisorId) && isSignedIn() && (hasPermission('VIEW_SUPERVISORS') || isStaff() || existing().linkedUserId == request.auth.uid);
+      allow get: if isValidId(supervisorId) && isSignedIn() && (hasPermission('VIEW_SUPERVISORS') || isStaff() || (resource != null && existing().linkedUserId == request.auth.uid));
       allow list: if isSignedIn() && (isBootstrappedAdmin() || hasPermission('VIEW_SUPERVISORS') || isStaff());
 
       allow create: if isValidId(supervisorId) &&
@@ -803,7 +803,7 @@ service cloud.firestore {
 
     // Membership Applications
     match /membership_applications/{applicationId} {
-      allow get: if isValidId(applicationId) && isSignedIn() && (hasPermission('VIEW_REGISTRATIONS') || isStaff() || existing().submittedByUid == request.auth.uid);
+      allow get: if isValidId(applicationId) && isSignedIn() && (hasPermission('VIEW_REGISTRATIONS') || isStaff() || (resource != null && existing().submittedByUid == request.auth.uid));
       allow list: if isSignedIn() && (isBootstrappedAdmin() || hasPermission('VIEW_REGISTRATIONS') || isStaff() || existing().submittedByUid == request.auth.uid);
 
       allow create: if isValidId(applicationId) &&
@@ -884,7 +884,7 @@ service cloud.firestore {
 
     // Notifications
     match /notifications/{notificationId} {
-      allow get: if isValidId(notificationId) && isSignedIn() && (existing().recipientUid == request.auth.uid || existing().isGlobal == true || isStaff());
+      allow get: if isValidId(notificationId) && isSignedIn() && (resource == null || existing().recipientUid == request.auth.uid || existing().isGlobal == true || isStaff());
       allow list: if isSignedIn() && (existing().recipientUid == request.auth.uid || existing().isGlobal == true);
 
       allow create: if isValidId(notificationId) &&
@@ -905,6 +905,7 @@ service cloud.firestore {
     // Group & Private Conversations
     match /conversations/{conversationId} {
       allow get: if isValidId(conversationId) && isSignedIn() && (
+        resource == null ||
         request.auth.uid in existing().participantUids ||
         existing().isPublicClubChannel == true
       );
@@ -943,6 +944,7 @@ service cloud.firestore {
       // Messages Subcollection
       match /messages/{messageId} {
         allow get: if isValidId(conversationId) && isValidId(messageId) && isSignedIn() && (
+          resource == null ||
           request.auth.uid in existing().participantUids ||
           existing().isPublicClubChannel == true
         );
@@ -992,7 +994,7 @@ service cloud.firestore {
 
     // Administrative Private Communication Assignments
     match /communication_assignments/{assignmentId} {
-      allow get: if isValidId(assignmentId) && isSignedIn() && (isStaff() || existing().supervisorUid == request.auth.uid || existing().memberUid == request.auth.uid);
+      allow get: if isValidId(assignmentId) && isSignedIn() && (isStaff() || (resource != null && (existing().supervisorUid == request.auth.uid || existing().memberUid == request.auth.uid)));
       allow list: if isSignedIn() && (isBootstrappedAdmin() || isStaff() || existing().supervisorUid == request.auth.uid || existing().memberUid == request.auth.uid);
 
       allow create: if isValidId(assignmentId) &&
@@ -1104,7 +1106,7 @@ service cloud.firestore {
 
     // Content Reports
     match /content_reports/{reportId} {
-      allow get: if isValidId(reportId) && isSignedIn() && (isStaff() || existing().reporterUid == request.auth.uid);
+      allow get: if isValidId(reportId) && isSignedIn() && (isStaff() || (resource != null && existing().reporterUid == request.auth.uid));
       allow list: if isSignedIn() && (isBootstrappedAdmin() || isStaff() || existing().reporterUid == request.auth.uid);
 
       allow create: if isValidId(reportId) &&
