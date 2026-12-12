@@ -110,8 +110,12 @@ jobs:
                   oauth_clients = matching_client.get("oauth_client") or []
                   other_oauth = ((matching_client.get("services") or {}).get("appinvite_service") or {}).get("other_platform_oauth_client") or []
                   has_web_client = any(o.get("client_type") == 3 and o.get("client_id") for o in (oauth_clients + other_oauth))
+                  has_android_client = any(o.get("client_type") == 1 for o in oauth_clients)
                   if not has_web_client:
                       diag.append(f"{name}: missing Google Sign-In Web OAuth client (client_type 3) - copy app/google-services.json from AI Studio")
+                      continue
+                  if not has_android_client:
+                      diag.append(f"{name}: missing Android SHA-1 OAuth client (client_type 1) - use app/google-services.json from AI Studio (gen-lang-client-0008267057)")
                       continue
                   os.makedirs("app", exist_ok=True)
                   with open(target, "w", encoding="utf-8") as f:

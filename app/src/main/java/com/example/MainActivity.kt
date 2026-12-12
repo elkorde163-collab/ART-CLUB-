@@ -381,7 +381,8 @@ private fun ArtClubAuthenticatedShell(
     }
 
     // مراقبة انتهاء الجلسة عند عدم استخدام التطبيق
-    LaunchedEffect(effectiveTimeoutMinutes, timeoutMinutes) {
+    LaunchedEffect(artViewModel.currentUserId, effectiveTimeoutMinutes, timeoutMinutes) {
+        lastInteractionMs = System.currentTimeMillis()
         val limitMs = effectiveTimeoutMinutes * 60_000L
 
         while (true) {

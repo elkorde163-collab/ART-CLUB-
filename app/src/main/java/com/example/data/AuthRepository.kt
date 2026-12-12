@@ -132,6 +132,24 @@ class AuthRepository(
         }
     }
 
+    private fun isExplicitUserCancellation(
+        e: GetCredentialCancellationException,
+        elapsedMs: Long
+    ): Boolean {
+        if (elapsedMs < 600L) return false
+        val msg = e.message.orEmpty().lowercase(Locale.US)
+        val looksLikeSystemRejection =
+            msg.contains("16") ||
+            msg.contains("10") ||
+            msg.contains("reauth") ||
+            msg.contains("caller") ||
+            msg.contains("developer") ||
+            msg.contains("verified") ||
+            msg.contains("matching credential")
+        if (looksLikeSystemRejection) return false
+        return msg.contains("user") || msg.contains("cancel") || msg.isBlank()
+    }
+
     fun onGoogleSignInClicked(
         context: Context,
         credentialManager: CredentialManager,
@@ -172,11 +190,11 @@ class AuthRepository(
             } catch (e: GetCredentialCancellationException) {
                 val elapsed = System.currentTimeMillis() - primaryStartMs
                 Log.w("Auth", "GetSignInWithGoogleOption cancelled (${elapsed}ms): ${e.message}", e)
-                if (elapsed >= 700L) {
+                if (isExplicitUserCancellation(e, elapsed)) {
                     onAuthCancelled()
                     return@launch
                 }
-                // Immediate rejection (<700ms): fallback to interactive GoogleIdOption picker
+                // System/Play-Services rejection or instant cancel: fallback to interactive GoogleIdOption picker
                 tryInteractiveGoogleIdFallback(
                     activity = activity,
                     credentialManager = credentialManager,
@@ -247,7 +265,7 @@ class AuthRepository(
         } catch (e: GetCredentialCancellationException) {
             val elapsed = System.currentTimeMillis() - fallbackStartMs
             Log.w("Auth", "Fallback GoogleIdOption cancelled (${elapsed}ms): ${e.message}", e)
-            if (elapsed >= 700L) {
+            if (isExplicitUserCancellation(e, elapsed)) {
                 onAuthCancelled()
             } else {
                 val detail = e.message ?: primaryError.message ?: "Google Play Services rejected or cancelled sign-in"
