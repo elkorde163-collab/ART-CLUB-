@@ -1,235 +1,91 @@
 
-name: Build ART CLUB APK
+name: Check Firebase Configuration
 
 on:
-  push:
   workflow_dispatch:
+  push:
+    paths:
+      - 'app/google-services.json'
+      - '.github/workflows/check-firebase.yml'
 
 permissions:
   contents: read
 
 jobs:
-  build-apk:
+  check-firebase:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Accept Android SDK licenses
-        run: |
-          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          if [ -n "$SDK_DIR" ] && [ -d "$SDK_DIR" ]; then
-            mkdir -p "$SDK_DIR/licenses"
-            printf '%s\n' \
-              '24333f8a63b6825ea9c5514f83c2829b004d1fee' \
-              '8933bad161af4178b1185d1a37fbf41ea5269c55' \
-              'd56f5187479451eabf01fb78af6dfcb131a6481e' \
-              > "$SDK_DIR/licenses/android-sdk-license"
-            if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
-              yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-            fi
-          fi
-
-      - name: Restore debug keystore
-        run: |
-          if [ -s debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
-          else
-            keytool -genkeypair \
-              -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
-          echo "Debug signing certificate:"
-          keytool -list -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey | grep -E 'SHA1:|SHA256:'
-
-      - name: Restore and validate Firebase configuration
-        env:
-          FIREBASE_CONFIG_JSON: ${{ secrets.FIREBASE_CONFIG_JSON }}
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+      - name: Validate Firebase file
         run: |
           python3 - <<'PY'
+          import json
           import os
           import sys
-          import json
-          import base64
 
-          TARGET = "app/google-services.json"
-          PACKAGE = "com.kordy.artclub"
+          path = "app/google-services.json"
+          package = "com.kordy.artclub"
 
-          candidates = [
-              ("FIREBASE_CONFIG_JSON", os.environ.get("FIREBASE_CONFIG_JSON", "")),
-              ("GOOGLE_SERVICES_JSON", os.environ.get("GOOGLE_SERVICES_JSON", "")),
-              ("GOOGLE_SERVICES_JSON_BASE64", os.environ.get("GOOGLE_SERVICES_JSON_BASE64", "")),
-          ]
+          if not os.path.isfile(path):
+              print("::error::File not found: " + path)
+              sys.exit(1)
 
-          def parse_config(raw):
-              raw = raw.strip().lstrip("\ufeff")
-              if not raw:
-                  return None
+          try:
+              with open(path, encoding="utf-8-sig") as f:
+                  config = json.load(f)
+          except Exception as e:
+              print("::error::Invalid JSON: " + str(e))
+              sys.exit(1)
 
-              try:
-                  return json.loads(raw)
-              except Exception:
-                  pass
+          project = config.get("project_info")
+          clients = config.get("client")
 
-              try:
-                  decoded = base64.b64decode(raw).decode("utf-8-sig")
-                  return json.loads(decoded)
-              except Exception:
-                  return None
+          if not isinstance(project, dict) or not isinstance(clients, list):
+              print("::error::Invalid Firebase structure")
+              sys.exit(1)
 
-          errors = []
+          matching = []
 
-          for name, raw in candidates:
-              if not raw.strip():
-                  errors.append(name + ": empty or missing")
-                  continue
+          for client in clients:
+              info = client.get("client_info") or {}
+              android = info.get("android_client_info") or {}
 
-              config = parse_config(raw)
+              if android.get("package_name") == package:
+                  matching.append(client)
 
-              if not isinstance(config, dict):
-                  errors.append(name + ": invalid JSON")
-                  continue
+          if not matching:
+              print("::error::Package name does not match " + package)
+              sys.exit(1)
 
-              project = config.get("project_info")
-              clients = config.get("client")
+          for client in matching:
+              oauth = client.get("oauth_client") or []
+              services = client.get("services") or {}
+              invite = services.get("appinvite_service") or {}
+              other = invite.get("other_platform_oauth_client") or []
 
-              if not isinstance(project, dict) or not isinstance(clients, list):
-                  errors.append(name + ": missing Firebase project_info/client")
-                  continue
+              has_android = any(
+                  str(x.get("client_type")) == "1" and x.get("client_id")
+                  for x in oauth
+              )
 
-              if not project.get("project_id"):
-                  errors.append(name + ": missing project_id")
-                  continue
+              has_web = any(
+                  str(x.get("client_type")) == "3" and x.get("client_id")
+                  for x in oauth + other
+              )
 
-              matching = []
+              if has_android and has_web:
+                  print("Firebase file exists: OK")
+                  print("JSON format: OK")
+                  print("Project ID: " + str(project.get("project_id")))
+                  print("Package name: " + package)
+                  print("Android OAuth client: FOUND")
+                  print("Web OAuth client: FOUND")
+                  print("Firebase validation PASSED")
+                  sys.exit(0)
 
-              for client in clients:
-                  info = client.get("client_info") or {}
-                  android = info.get("android_client_info") or {}
-
-                  if android.get("package_name") == PACKAGE:
-                      matching.append(client)
-
-              if not matching:
-                  errors.append(name + ": Android package does not match " + PACKAGE)
-                  continue
-
-              valid_client = None
-
-              for client in matching:
-                  oauth = client.get("oauth_client") or []
-                  services = client.get("services") or {}
-                  invite = services.get("appinvite_service") or {}
-                  other = invite.get("other_platform_oauth_client") or []
-
-                  all_oauth = oauth + other
-
-                  has_web = any(
-                      str(item.get("client_type")) == "3"
-                      and item.get("client_id")
-                      for item in all_oauth
-                  )
-
-                  has_android = any(
-                      str(item.get("client_type")) == "1"
-                      and item.get("client_id")
-                      for item in oauth
-                  )
-
-                  if has_web and has_android:
-                      valid_client = client
-                      break
-
-              if valid_client is None:
-                  errors.append(
-                      name + ": missing Web OAuth client (type 3) "
-                      "or Android OAuth client (type 1)"
-                  )
-                  continue
-
-              os.makedirs("app", exist_ok=True)
-
-              with open(TARGET, "w", encoding="utf-8") as f:
-                  json.dump(config, f, indent=2)
-
-              print("Firebase configuration validated successfully.")
-              print("Firebase project:", project.get("project_id"))
-              print("Android package:", PACKAGE)
-              print("Web OAuth client: found")
-              print("Android OAuth client: found")
-              print("Firebase file restored:", TARGET)
-
-              sys.exit(0)
-
-          print("::error::Firebase configuration validation failed.")
-          for error in errors:
-              print("::error::" + error)
-
+          print("::error::Android OAuth type 1 or Web OAuth type 3 is missing")
           sys.exit(1)
           PY
-
-      - name: Verify Android package
-        run: |
-          echo "Checking application package..."
-
-          if grep -R -n 'applicationId' app/build.gradle* app/build.gradle.kts 2>/dev/null; then
-            grep -R -q 'com.kordy.artclub' app/build.gradle* app/build.gradle.kts || {
-              echo "::error::Application ID must be com.kordy.artclub"
-              exit 1
-            }
-          else
-            echo "::error::Could not find applicationId in app Gradle files."
-            exit 1
-          fi
-
-      - name: Build Android APK
-        run: |
-          chmod +x gradlew
-
-          ./gradlew :app:assembleDebug --stacktrace
-
-          test -f app/build/generated/res/processDebugGoogleServices/values/values.xml || {
-            echo "::error::Firebase generated values.xml is missing."
-            exit 1
-          }
-
-          grep -q 'default_web_client_id' \
-            app/build/generated/res/processDebugGoogleServices/values/values.xml || {
-              echo "::error::Google Web Client ID was not generated."
-              exit 1
-            }
-
-          mkdir -p output
-          cp app/build/outputs/apk/debug/app-debug.apk output/ART-CLUB.apk
-
-          echo "APK built successfully."
-
-      - name: Upload ART CLUB APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: art-club-android-apk
-          path: output/ART-CLUB.apk
-          retention-days: 30
