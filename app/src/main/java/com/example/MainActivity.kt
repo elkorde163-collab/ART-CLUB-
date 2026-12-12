@@ -1,5 +1,5 @@
 
-package com.example
+package com.kordy.artclub
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -59,60 +59,60 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.example.data.AuthRepository
-import com.example.data.ClubManagementRepository
-import com.example.data.CommunityRepository
-import com.example.data.authStateFlow
-import com.example.localization.AppLanguage
-import com.example.localization.LocalAppPreferences
-import com.example.localization.LocalAppStrings
-import com.example.localization.PreferencesStore
-import com.example.localization.stringsFor
-import com.example.ui.navigation.AppRoute
-import com.example.ui.screens.ActivityLogsScreen
-import com.example.ui.screens.AddSupervisorScreen
-import com.example.ui.screens.AdminHubScreen
-import com.example.ui.screens.AnnouncementsScreen
-import com.example.ui.screens.ApplicationsScreen
-import com.example.ui.screens.AuthLoginScreen
-import com.example.ui.screens.BackupRestoreScreen
-import com.example.ui.screens.CommunicationAssignmentsScreen
-import com.example.ui.screens.CommunicationSettingsScreen
-import com.example.ui.screens.CommunityHomeScreen
-import com.example.ui.screens.CommunityProfileScreen
-import com.example.ui.screens.ConversationScreen
-import com.example.ui.screens.CreateAnnouncementScreen
-import com.example.ui.screens.CreateEventScreen
-import com.example.ui.screens.CreateGroupScreen
-import com.example.ui.screens.DashboardScreen
-import com.example.ui.screens.DepartmentsScreen
-import com.example.ui.screens.EventAttendanceScreen
-import com.example.ui.screens.EventDetailsScreen
-import com.example.ui.screens.EventRegistrationsScreen
-import com.example.ui.screens.EventsFeedScreen
-import com.example.ui.screens.GeneralSettingsScreen
-import com.example.ui.screens.GroupChatsScreen
-import com.example.ui.screens.GroupManagementScreen
-import com.example.ui.screens.LuxurySplashScreen
-import com.example.ui.screens.MemberFormScreen
-import com.example.ui.screens.MemberProfileScreen
-import com.example.ui.screens.MembersListScreen
-import com.example.ui.screens.MembershipCardScreen
-import com.example.ui.screens.ModerationCenterScreen
-import com.example.ui.screens.NotificationsScreen
-import com.example.ui.screens.PermissionsManagementScreen
-import com.example.ui.screens.PrivateMessagesScreen
-import com.example.ui.screens.ReportsAnalyticsScreen
-import com.example.ui.screens.SupervisorProfileScreen
-import com.example.ui.screens.SupervisorsListScreen
-import com.example.ui.screens.UserAccountSettingsScreen
-import com.example.ui.theme.ArtClubTheme
-import com.example.ui.theme.DarkViolet
-import com.example.ui.theme.MetallicGold
-import com.example.ui.theme.MutedLilac
-import com.example.ui.theme.ObsidianBlack
-import com.example.viewmodel.ArtClubViewModel
-import com.example.viewmodel.CommunityViewModel
+import com.kordy.artclub.data.AuthRepository
+import com.kordy.artclub.data.ClubManagementRepository
+import com.kordy.artclub.data.CommunityRepository
+import com.kordy.artclub.data.authStateFlow
+import com.kordy.artclub.localization.AppLanguage
+import com.kordy.artclub.localization.LocalAppPreferences
+import com.kordy.artclub.localization.LocalAppStrings
+import com.kordy.artclub.localization.PreferencesStore
+import com.kordy.artclub.localization.stringsFor
+import com.kordy.artclub.ui.navigation.AppRoute
+import com.kordy.artclub.ui.screens.ActivityLogsScreen
+import com.kordy.artclub.ui.screens.AddSupervisorScreen
+import com.kordy.artclub.ui.screens.AdminHubScreen
+import com.kordy.artclub.ui.screens.AnnouncementsScreen
+import com.kordy.artclub.ui.screens.ApplicationsScreen
+import com.kordy.artclub.ui.screens.AuthLoginScreen
+import com.kordy.artclub.ui.screens.BackupRestoreScreen
+import com.kordy.artclub.ui.screens.CommunicationAssignmentsScreen
+import com.kordy.artclub.ui.screens.CommunicationSettingsScreen
+import com.kordy.artclub.ui.screens.CommunityHomeScreen
+import com.kordy.artclub.ui.screens.CommunityProfileScreen
+import com.kordy.artclub.ui.screens.ConversationScreen
+import com.kordy.artclub.ui.screens.CreateAnnouncementScreen
+import com.kordy.artclub.ui.screens.CreateEventScreen
+import com.kordy.artclub.ui.screens.CreateGroupScreen
+import com.kordy.artclub.ui.screens.DashboardScreen
+import com.kordy.artclub.ui.screens.DepartmentsScreen
+import com.kordy.artclub.ui.screens.EventAttendanceScreen
+import com.kordy.artclub.ui.screens.EventDetailsScreen
+import com.kordy.artclub.ui.screens.EventRegistrationsScreen
+import com.kordy.artclub.ui.screens.EventsFeedScreen
+import com.kordy.artclub.ui.screens.GeneralSettingsScreen
+import com.kordy.artclub.ui.screens.GroupChatsScreen
+import com.kordy.artclub.ui.screens.GroupManagementScreen
+import com.kordy.artclub.ui.screens.LuxurySplashScreen
+import com.kordy.artclub.ui.screens.MemberFormScreen
+import com.kordy.artclub.ui.screens.MemberProfileScreen
+import com.kordy.artclub.ui.screens.MembersListScreen
+import com.kordy.artclub.ui.screens.MembershipCardScreen
+import com.kordy.artclub.ui.screens.ModerationCenterScreen
+import com.kordy.artclub.ui.screens.NotificationsScreen
+import com.kordy.artclub.ui.screens.PermissionsManagementScreen
+import com.kordy.artclub.ui.screens.PrivateMessagesScreen
+import com.kordy.artclub.ui.screens.ReportsAnalyticsScreen
+import com.kordy.artclub.ui.screens.SupervisorProfileScreen
+import com.kordy.artclub.ui.screens.SupervisorsListScreen
+import com.kordy.artclub.ui.screens.UserAccountSettingsScreen
+import com.kordy.artclub.ui.theme.ArtClubTheme
+import com.kordy.artclub.ui.theme.DarkViolet
+import com.kordy.artclub.ui.theme.MetallicGold
+import com.kordy.artclub.ui.theme.MutedLilac
+import com.kordy.artclub.ui.theme.ObsidianBlack
+import com.kordy.artclub.viewmodel.ArtClubViewModel
+import com.kordy.artclub.viewmodel.CommunityViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.auth
@@ -168,11 +168,13 @@ fun ArtClubRoot() {
             } else {
                 FirebaseApp.initializeApp(context)
             } ?: error("FirebaseApp is not initialized. Build APK with app/google-services.json.")
+
             val dbId = context.getString(R.string.firestore_database_id)
             val db = FirebaseFirestore.getInstance(app, dbId)
             val authRepo = AuthRepository(db)
             val mgmtRepo = ClubManagementRepository(db)
             val commRepo = CommunityRepository(db, mgmtRepo)
+
             ArtClubServices(authRepo, mgmtRepo, commRepo)
         }
     }
@@ -207,6 +209,7 @@ fun ArtClubRoot() {
             secondaryAccentHex = prefs.secondaryAccentHex
         ) {
             val services = firebaseServices.getOrNull()
+
             if (services == null) {
                 FirebaseConfigMissingScreen(
                     errorDetail = firebaseServices.exceptionOrNull()?.localizedMessage.orEmpty(),
@@ -214,6 +217,7 @@ fun ArtClubRoot() {
                 )
             } else {
                 val (authRepository, managementRepository, communityRepository) = services
+
                 val currentUser by remember {
                     Firebase.auth.authStateFlow()
                 }.collectAsStateWithLifecycle(
@@ -239,30 +243,30 @@ fun ArtClubRoot() {
                     val uid = currentUser!!.uid
 
                     key(uid) {
-                    val artViewModel: ArtClubViewModel = viewModel(
-                        key = "art_$uid",
-                        factory = viewModelFactory {
-                            initializer {
-                                ArtClubViewModel(
-                                    authRepository,
-                                    managementRepository,
-                                    uid
-                                )
+                        val artViewModel: ArtClubViewModel = viewModel(
+                            key = "art_$uid",
+                            factory = viewModelFactory {
+                                initializer {
+                                    ArtClubViewModel(
+                                        authRepository,
+                                        managementRepository,
+                                        uid
+                                    )
+                                }
                             }
-                        }
-                    )
+                        )
 
-                    val communityViewModel: CommunityViewModel = viewModel(
-                        key = "comm_$uid",
-                        factory = viewModelFactory {
-                            initializer {
-                                CommunityViewModel(
-                                    communityRepository,
-                                    uid
-                                )
+                        val communityViewModel: CommunityViewModel = viewModel(
+                            key = "comm_$uid",
+                            factory = viewModelFactory {
+                                initializer {
+                                    CommunityViewModel(
+                                        communityRepository,
+                                        uid
+                                    )
+                                }
                             }
-                        }
-                    )
+                        )
 
                         ArtClubAuthenticatedShell(
                             artViewModel = artViewModel,
@@ -294,6 +298,7 @@ private fun FirebaseConfigMissingScreen(
     onToggleLanguage: () -> Unit
 ) {
     val isArabic = LocalLayoutDirection.current == LayoutDirection.Rtl
+
     androidx.compose.material3.Surface(
         modifier = Modifier.fillMaxSize(),
         color = ObsidianBlack
@@ -310,7 +315,9 @@ private fun FirebaseConfigMissingScreen(
                 style = MaterialTheme.typography.headlineSmall,
                 color = MetallicGold
             )
+
             androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+
             Text(
                 text = if (isArabic) {
                     "تم بناء ملف التثبيت بدون google-services.json. أضف GOOGLE_SERVICES_JSON في أسرار GitHub ثم أعد بناء ملف APK."
@@ -320,6 +327,7 @@ private fun FirebaseConfigMissingScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MutedLilac
             )
+
             if (errorDetail.isNotBlank()) {
                 androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
                 Text(
@@ -328,9 +336,14 @@ private fun FirebaseConfigMissingScreen(
                     color = MutedLilac
                 )
             }
+
             androidx.compose.foundation.layout.Spacer(Modifier.height(20.dp))
+
             androidx.compose.material3.OutlinedButton(onClick = onToggleLanguage) {
-                Text(if (isArabic) "English" else "العربية", color = MetallicGold)
+                Text(
+                    if (isArabic) "English" else "العربية",
+                    color = MetallicGold
+                )
             }
         }
     }
@@ -355,6 +368,7 @@ private fun ArtClubAuthenticatedShell(
 
     val strings = LocalAppStrings.current
     val navController = rememberNavController()
+
     val snackbarHostState = remember {
         SnackbarHostState()
     }
@@ -380,17 +394,18 @@ private fun ArtClubAuthenticatedShell(
         }
     }
 
-    // مراقبة انتهاء الجلسة عند عدم استخدام التطبيق
-    LaunchedEffect(artViewModel.currentUserId, effectiveTimeoutMinutes, timeoutMinutes) {
+    LaunchedEffect(
+        artViewModel.currentUserId,
+        effectiveTimeoutMinutes,
+        timeoutMinutes
+    ) {
         lastInteractionMs = System.currentTimeMillis()
         val limitMs = effectiveTimeoutMinutes * 60_000L
 
         while (true) {
             delay(15_000L)
 
-            if (
-                System.currentTimeMillis() - lastInteractionMs >= limitMs
-            ) {
+            if (System.currentTimeMillis() - lastInteractionMs >= limitMs) {
                 onSessionExpired()
                 authRepository.signOut(credentialManager, scope)
                 break
@@ -418,9 +433,7 @@ private fun ArtClubAuthenticatedShell(
 
         if (isBottomDest) {
             navController.navigate(route) {
-                popUpTo(
-                    navController.graph.findStartDestination().id
-                ) {
+                popUpTo(navController.graph.findStartDestination().id) {
                     saveState = true
                 }
 
@@ -525,7 +538,6 @@ private fun ArtClubAuthenticatedShell(
                 }
             }
         ) { innerPadding ->
-
             NavHost(
                 navController = navController,
                 startDestination = AppRoute.Dashboard,
@@ -535,7 +547,6 @@ private fun ArtClubAuthenticatedShell(
                         bottom = innerPadding.calculateBottomPadding()
                     )
             ) {
-
                 composable<AppRoute.Dashboard> {
                     DashboardScreen(
                         artViewModel,
@@ -708,8 +719,6 @@ private fun ArtClubAuthenticatedShell(
                         onToggleLanguage
                     )
                 }
-
-                // Community & Communication Destinations
 
                 composable<AppRoute.CommunityHome> {
                     CommunityHomeScreen(
