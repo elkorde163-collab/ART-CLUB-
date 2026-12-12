@@ -29,24 +29,12 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Generate temporary signing key
-        run: |
-          keytool -genkeypair -v \
-            -keystore "$GITHUB_WORKSPACE/my-upload-key.jks" \
-            -storepass temporary123 \
-            -keypass temporary123 \
-            -alias upload \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Art Club,O=Art Club,C=EG"
-
-      - name: Build APK
-        run: gradle --no-daemon :app:assembleRelease
+      - name: Build Debug APK
+        run: gradle --no-daemon :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: NADI-EL-FAN-APK
-          path: app/build/outputs/apk/release/*.apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
