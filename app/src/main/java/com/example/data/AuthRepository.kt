@@ -9,6 +9,8 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.model.ClubPermission
 import com.example.model.ClubRole
 import com.example.model.UserAccount
@@ -28,6 +30,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -81,6 +84,8 @@ class AuthRepository(
         return null
     }
 
+    private var autoSignInJob: Job? = null
+
     fun attemptAutoSignIn(
         context: Context,
         credentialManager: CredentialManager,
@@ -100,7 +105,8 @@ class AuthRepository(
             onUnauthenticated()
             return
         }
-        scope.launch {
+        autoSignInJob?.cancel()
+        autoSignInJob = scope.launch {
             try {
                 val googleIdOption = GetGoogleIdOption.Builder()
                     .setFilterByAuthorizedAccounts(true)
@@ -143,7 +149,11 @@ class AuthRepository(
             return
         }
 
+        autoSignInJob?.cancel()
+        autoSignInJob = null
+
         scope.launch {
+            val primaryStartMs = System.currentTimeMillis()
             try {
                 val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
                 val request = GetCredentialRequest.Builder()
@@ -157,15 +167,96 @@ class AuthRepository(
                 } else {
                     onAuthError("Unexpected credential type")
                 }
-            } catch (e: GetCredentialCancellationException) {
-                Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-                onAuthCancelled()
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: GetCredentialCancellationException) {
+                val elapsed = System.currentTimeMillis() - primaryStartMs
+                Log.w("Auth", "GetSignInWithGoogleOption cancelled (${elapsed}ms): ${e.message}", e)
+                if (elapsed >= 700L) {
+                    onAuthCancelled()
+                    return@launch
+                }
+                // Immediate rejection (<700ms): fallback to interactive GoogleIdOption picker
+                tryInteractiveGoogleIdFallback(
+                    activity = activity,
+                    credentialManager = credentialManager,
+                    clientId = clientId,
+                    primaryError = e,
+                    onAuthSuccess = onAuthSuccess,
+                    onAuthError = onAuthError,
+                    onAuthCancelled = onAuthCancelled
+                )
+            } catch (e: NoCredentialException) {
+                Log.w("Auth", "NoCredentialException on GetSignInWithGoogleOption: ${e.message}", e)
+                tryInteractiveGoogleIdFallback(
+                    activity = activity,
+                    credentialManager = credentialManager,
+                    clientId = clientId,
+                    primaryError = e,
+                    onAuthSuccess = onAuthSuccess,
+                    onAuthError = onAuthError,
+                    onAuthCancelled = onAuthCancelled
+                )
+            } catch (e: GetCredentialException) {
+                Log.w("Auth", "GetCredentialException on GetSignInWithGoogleOption: ${e.message}", e)
+                tryInteractiveGoogleIdFallback(
+                    activity = activity,
+                    credentialManager = credentialManager,
+                    clientId = clientId,
+                    primaryError = e,
+                    onAuthSuccess = onAuthSuccess,
+                    onAuthError = onAuthError,
+                    onAuthCancelled = onAuthCancelled
+                )
             } catch (e: Exception) {
                 Log.e("Auth", "Google Sign-In failed", e)
                 onAuthError(e.localizedMessage ?: "Sign in failed")
             }
+        }
+    }
+
+    private suspend fun tryInteractiveGoogleIdFallback(
+        activity: Activity,
+        credentialManager: CredentialManager,
+        clientId: String,
+        primaryError: Exception,
+        onAuthSuccess: () -> Unit,
+        onAuthError: (String) -> Unit,
+        onAuthCancelled: () -> Unit
+    ) {
+        val fallbackStartMs = System.currentTimeMillis()
+        try {
+            val googleIdOption = GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(false)
+                .setServerClientId(clientId)
+                .setAutoSelectEnabled(false)
+                .build()
+            val fallbackRequest = GetCredentialRequest.Builder()
+                .addCredentialOption(googleIdOption)
+                .build()
+            val cred = credentialManager.getCredential(activity, fallbackRequest).credential
+            if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
+                auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                onAuthSuccess()
+            } else {
+                onAuthError("Unexpected credential type")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: GetCredentialCancellationException) {
+            val elapsed = System.currentTimeMillis() - fallbackStartMs
+            Log.w("Auth", "Fallback GoogleIdOption cancelled (${elapsed}ms): ${e.message}", e)
+            if (elapsed >= 700L) {
+                onAuthCancelled()
+            } else {
+                val detail = e.message ?: primaryError.message ?: "Google Play Services rejected or cancelled sign-in"
+                onAuthError("Google Sign-In error (${e::class.simpleName}): $detail")
+            }
+        } catch (e: Exception) {
+            Log.e("Auth", "Fallback Google Sign-In failed", e)
+            val detail = e.localizedMessage ?: primaryError.localizedMessage ?: e::class.simpleName ?: "Sign in failed"
+            onAuthError("Google Sign-In failed: $detail")
         }
     }
 
