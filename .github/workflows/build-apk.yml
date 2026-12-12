@@ -12,11 +12,10 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Java
@@ -30,19 +29,20 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Verify Project
+      - name: Verify files
         run: |
           test -f settings.gradle.kts
           test -f build.gradle.kts
-          test -f تطبيق/build.gradle.kts
-          echo "Project files verified"
+          test -f app/build.gradle.kts
+          test -f gradle/libs.versions.toml
+          echo "All project files found"
 
-      - name: Build Release APK
+      - name: Build APK
         run: gradle --no-daemon :app:assembleRelease
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: NADI-EL-FAN-APK
-          path: تطبيق/build/outputs/apk/release/*.apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
