@@ -163,7 +163,20 @@ jobs:
 
       - name: Build Debug APK
         run: |
-          ./gradlew --no-daemon :app:assembleDebug --stacktrace
+          set -o pipefail
+          ./gradlew --no-daemon :app:assembleDebug \
+            --stacktrace \
+            --info \
+            2>&1 | tee build-log.txt
+
+      - name: Upload Build Error Log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ART-CLUB-BUILD-ERROR-LOG
+          path: build-log.txt
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
