@@ -95,8 +95,8 @@ jobs:
           import sys
 
           target = "app/google-services.json"
-          package = "com.kordy.artclub"
-          expected_project = "nadi-el-fan-56e81"
+          package = "com.aistudio.artclub.vqmrxz"
+          expected_project = "gen-lang-client-0008267057"
 
           def try_parse_json(raw):
               cleaned = raw.lstrip("\ufeff").strip()
@@ -130,7 +130,10 @@ jobs:
               project = config.get("project_info") or {}
 
               if project.get("project_id") != expected_project:
-                  return False, "incorrect Firebase project ID"
+                  return False, (
+                      f"incorrect Firebase project ID {project.get('project_id')!r} "
+                      f"(expected {expected_project})"
+                  )
 
               clients = config.get("client") or []
 
@@ -248,13 +251,13 @@ jobs:
         run: |
           echo "Checking application configuration..."
 
-          if ! grep -q 'namespace = "com.kordy.artclub"' app/build.gradle.kts; then
-            echo "::error::Android namespace must be com.kordy.artclub"
+          if ! grep -q 'namespace = "com.example"' app/build.gradle.kts; then
+            echo "::error::Android namespace must be com.example"
             exit 1
           fi
 
-          if ! grep -q 'applicationId = "com.kordy.artclub"' app/build.gradle.kts; then
-            echo "::error::Android applicationId must be com.kordy.artclub"
+          if ! grep -q 'applicationId = "com.aistudio.artclub.vqmrxz"' app/build.gradle.kts; then
+            echo "::error::Android applicationId must be com.aistudio.artclub.vqmrxz"
             exit 1
           fi
 

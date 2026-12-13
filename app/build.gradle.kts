@@ -10,7 +10,7 @@ plugins {
 }
 
 android {
-    namespace = "com.kordy.artclub"
+    namespace = "com.example"
 
     compileSdk {
         version = release(36) {
@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.kordy.artclub"
+        applicationId = "com.aistudio.artclub.vqmrxz"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
