@@ -1,6 +1,7 @@
 package com.example.data
 
 import com.example.model.ActivityLog
+import com.example.model.AttendanceRecord
 import com.example.model.BackupRecord
 import com.example.model.ClubNotification
 import com.example.model.ClubPermission
@@ -1111,6 +1112,80 @@ class ClubManagementRepository(
         throw e
     } catch (e: Exception) {
         handleFirestoreError(e, OperationType.WRITE, "backup_records/${backup.id}")
+        Result.failure(e)
+    }
+
+    // --- Daily Member Attendance ---
+
+    fun observeAttendanceRecords(): Flow<List<AttendanceRecord>> =
+        db.collection("attendance_records")
+            .whereEqualTo("clubScope", "ART_CLUB")
+            .snapshots()
+            .map { snap ->
+                snap.toObjects(AttendanceRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    .sortedWith(
+                        compareByDescending<AttendanceRecord> { it.attendanceDate }
+                            .thenByDescending { it.attendanceTime }
+                    )
+            }
+            .handleStreamErrors(OperationType.LIST, "attendance_records")
+
+    suspend fun recordOrUpdateAttendance(
+        actor: UserAccount,
+        member: Member,
+        attendanceDate: String,
+        status: String,
+        notes: String = ""
+    ): Result<Unit> = try {
+        val uid = requireUid()
+        val safeDate = attendanceDate.trim().ifBlank { nowDate() }.take(32)
+        val docId = "${member.id}_${safeDate.replace("-", "")}"
+        val ref = db.collection("attendance_records").document(docId)
+        val snap = ref.get().await()
+        val timeNow = nowTime()
+        if (snap.exists()) {
+            ref.update(
+                mapOf(
+                    "status" to status,
+                    "attendanceTime" to timeNow,
+                    "notes" to notes.trim().take(500),
+                    "recordedByUid" to uid,
+                    "recordedByName" to actor.displayName.ifBlank { actor.email }.take(120),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        } else {
+            ref.set(
+                mapOf(
+                    "clubScope" to "ART_CLUB",
+                    "memberId" to member.id,
+                    "membershipNumber" to member.membershipNumber.ifBlank { "ART-000000" }.take(32),
+                    "memberName" to member.fullName.ifBlank { "Member" }.take(120),
+                    "departmentName" to member.departmentName.take(100),
+                    "attendanceDate" to safeDate,
+                    "attendanceTime" to timeNow,
+                    "status" to status,
+                    "notes" to notes.trim().take(500),
+                    "recordedByUid" to uid,
+                    "recordedByName" to actor.displayName.ifBlank { actor.email }.take(120),
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        }
+        logActivity(
+            actor = actor,
+            actionType = "RECORD_ATTENDANCE",
+            targetType = "ATTENDANCE",
+            targetId = docId,
+            targetName = "${member.fullName} ($safeDate)",
+            newValue = status
+        )
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.WRITE, "attendance_records")
         Result.failure(e)
     }
 }

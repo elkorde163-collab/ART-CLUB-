@@ -77,11 +77,11 @@ import com.example.ui.theme.DarkViolet
 import com.example.ui.theme.MetallicGold
 import com.example.ui.theme.MutedLilac
 import com.example.ui.theme.ObsidianBlack
-import com.example.ui.theme.RoyalPurple
+import com.example.ui.theme.PearlCard
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusCrimson
 import com.example.ui.theme.StatusEmerald
-import com.example.ui.theme.WarmIvory
+import com.example.ui.theme.luxury
 import com.example.viewmodel.ArtClubViewModel
 
 @Composable
@@ -91,6 +91,7 @@ fun SupervisorsListScreen(
     onNavigate: (AppRoute) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val supervisors by viewModel.supervisors.collectAsStateWithLifecycle()
     val canAdd = viewModel.hasPerm(ClubPermission.ADD_SUPERVISORS)
     var query by remember { mutableStateOf("") }
@@ -104,7 +105,7 @@ fun SupervisorsListScreen(
     }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = {
             ArtClubTopBar(title = strings.supervisorsManagement, canNavigateBack = true, onBack = onBack)
         },
@@ -112,8 +113,8 @@ fun SupervisorsListScreen(
             if (canAdd) {
                 FloatingActionButton(
                     onClick = { onNavigate(AppRoute.AddSupervisor) },
-                    containerColor = MetallicGold,
-                    contentColor = ObsidianBlack,
+                    containerColor = lux.goldAccent,
+                    contentColor = if (lux.isDark) ObsidianBlack else PearlCard,
                     modifier = Modifier.testTag("fab_add_supervisor")
                 ) {
                     Icon(Icons.Default.Add, contentDescription = strings.addSupervisor)
@@ -131,7 +132,7 @@ fun SupervisorsListScreen(
                     value = query,
                     onValueChange = { query = it },
                     label = { Text(strings.search) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MetallicGold) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = lux.goldAccent) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("supervisors_search_input")
                 )
@@ -148,16 +149,16 @@ fun SupervisorsListScreen(
                             MemberAvatar(photoUrl = sup.photoUrl, size = 50.dp)
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(sup.fullName, style = MaterialTheme.typography.titleMedium, color = WarmIvory)
+                                Text(sup.fullName, style = MaterialTheme.typography.titleMedium, color = lux.textPrimary)
                                 Text(
                                     "${sup.supervisorCode} • ${ClubRole.fromKey(sup.permissionLevel).title(strings.isArabic)}",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MetallicGold
+                                    color = lux.goldAccent
                                 )
                                 Text(
                                     "${sup.departmentName.ifBlank { "-" }} • ${strings.registeredMembersCount}: ${sup.registeredMembersCount}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MutedLilac
+                                    color = lux.textSecondary
                                 )
                             }
                             StatusPill(sup.accountStatus)
@@ -176,6 +177,7 @@ fun AddSupervisorScreen(
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val departments by viewModel.departments.collectAsStateWithLifecycle()
     val actor = viewModel.actorOrDefault()
     val assignableRoles = remember(actor.role) {
@@ -202,7 +204,7 @@ fun AddSupervisorScreen(
     }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = { ArtClubTopBar(title = strings.addSupervisor, canNavigateBack = true, onBack = onBack) }
     ) { innerPadding ->
         Column(
@@ -215,9 +217,9 @@ fun AddSupervisorScreen(
                     onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     modifier = Modifier.testTag("pick_supervisor_photo_button")
                 ) {
-                    Icon(Icons.Default.PhotoLibrary, contentDescription = null, tint = MetallicGold)
+                    Icon(Icons.Default.PhotoLibrary, contentDescription = null, tint = lux.goldAccent)
                     Spacer(Modifier.width(8.dp))
-                    Text(strings.pickPhoto, color = ChampagneGold)
+                    Text(strings.pickPhoto, color = lux.headlineGold)
                 }
             }
             OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text(strings.fullName) }, modifier = Modifier.fillMaxWidth().testTag("sup_fullname_input"))
@@ -265,7 +267,7 @@ fun AddSupervisorScreen(
             }
 
             LuxuryCard {
-                Text(strings.permissionsManagement, style = MaterialTheme.typography.titleSmall, color = ChampagneGold)
+                Text(strings.permissionsManagement, style = MaterialTheme.typography.titleSmall, color = lux.headlineGold)
                 Spacer(Modifier.height(6.dp))
                 ClubPermission.entries.forEach { perm ->
                     val allowedToGrant = actor.clubRole() == ClubRole.SUPER_ADMIN || actor.permissions.contains(perm.key)
@@ -274,7 +276,7 @@ fun AddSupervisorScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(perm.label(strings.isArabic), style = MaterialTheme.typography.bodySmall, color = if (allowedToGrant) WarmIvory else MutedLilac)
+                        Text(perm.label(strings.isArabic), style = MaterialTheme.typography.bodySmall, color = if (allowedToGrant) lux.textPrimary else lux.textSecondary)
                         Switch(
                             checked = selectedPerms.contains(perm.key),
                             enabled = allowedToGrant,
@@ -285,7 +287,7 @@ fun AddSupervisorScreen(
                                     selectedPerms.remove(perm.key)
                                 }
                             },
-                            colors = SwitchDefaults.colors(checkedThumbColor = ObsidianBlack, checkedTrackColor = MetallicGold)
+                            colors = SwitchDefaults.colors(checkedThumbColor = if (lux.isDark) ObsidianBlack else PearlCard, checkedTrackColor = lux.goldAccent)
                         )
                     }
                 }
@@ -324,6 +326,7 @@ fun SupervisorProfileScreen(
     onNavigate: (AppRoute) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val supervisors by viewModel.supervisors.collectAsStateWithLifecycle()
     val members by viewModel.members.collectAsStateWithLifecycle()
     val logs by viewModel.activityLogs.collectAsStateWithLifecycle()
@@ -339,7 +342,7 @@ fun SupervisorProfileScreen(
     val canEdit = viewModel.hasPerm(ClubPermission.EDIT_SUPERVISORS)
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = { ArtClubTopBar(title = strings.supervisorProfile, canNavigateBack = true, onBack = onBack) }
     ) { innerPadding ->
         if (supervisor == null) {
@@ -359,17 +362,17 @@ fun SupervisorProfileScreen(
                         MemberAvatar(photoUrl = supervisor.photoUrl, size = 68.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(supervisor.fullName, style = MaterialTheme.typography.headlineSmall, color = ChampagneGold)
-                            Text("${supervisor.supervisorCode} • @${supervisor.username}", color = MetallicGold, style = MaterialTheme.typography.labelLarge)
+                            Text(supervisor.fullName, style = MaterialTheme.typography.headlineSmall, color = lux.headlineGold)
+                            Text("${supervisor.supervisorCode} • @${supervisor.username}", color = lux.goldAccent, style = MaterialTheme.typography.labelLarge)
                             StatusPill(supervisor.accountStatus)
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    Text("${strings.department}: ${supervisor.departmentName.ifBlank { "-" }}", color = WarmIvory, style = MaterialTheme.typography.bodyMedium)
-                    Text("${strings.permissionLevel}: ${ClubRole.fromKey(supervisor.permissionLevel).title(strings.isArabic)}", color = ChampagneGold, style = MaterialTheme.typography.bodySmall)
-                    Text("${strings.appointmentDate}: ${supervisor.appointmentDate}", color = MutedLilac, style = MaterialTheme.typography.bodySmall)
-                    Text("${strings.phone}: ${supervisor.phone} | ${supervisor.email}", color = MutedLilac, style = MaterialTheme.typography.bodySmall)
-                    Text("${strings.registeredMembersCount}: ${registeredBySup.size.coerceAtLeast(supervisor.registeredMembersCount.toInt())}", color = MetallicGold, style = MaterialTheme.typography.titleSmall)
+                    Text("${strings.department}: ${supervisor.departmentName.ifBlank { "-" }}", color = lux.textPrimary, style = MaterialTheme.typography.bodyMedium)
+                    Text("${strings.permissionLevel}: ${ClubRole.fromKey(supervisor.permissionLevel).title(strings.isArabic)}", color = lux.headlineGold, style = MaterialTheme.typography.bodySmall)
+                    Text("${strings.appointmentDate}: ${supervisor.appointmentDate}", color = lux.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("${strings.phone}: ${supervisor.phone} | ${supervisor.email}", color = lux.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("${strings.registeredMembersCount}: ${registeredBySup.size.coerceAtLeast(supervisor.registeredMembersCount.toInt())}", color = lux.goldAccent, style = MaterialTheme.typography.titleSmall)
                 }
             }
             if (canEdit) {
@@ -384,7 +387,7 @@ fun SupervisorProfileScreen(
                             },
                             modifier = Modifier.weight(1f).testTag("toggle_supervisor_status_button")
                         ) {
-                            Text(if (supervisor.accountStatus == "ACTIVE") strings.suspend else strings.activate, color = ChampagneGold)
+                            Text(if (supervisor.accountStatus == "ACTIVE") strings.suspend else strings.activate, color = lux.headlineGold)
                         }
                         OutlinedButton(
                             onClick = {
@@ -394,9 +397,9 @@ fun SupervisorProfileScreen(
                             },
                             modifier = Modifier.weight(1f).testTag("reset_supervisor_access_button")
                         ) {
-                            Icon(Icons.Default.Key, contentDescription = null, tint = MetallicGold)
+                            Icon(Icons.Default.Key, contentDescription = null, tint = lux.goldAccent)
                             Spacer(Modifier.width(6.dp))
-                            Text(strings.resetPasswordAccess, color = WarmIvory, maxLines = 1)
+                            Text(strings.resetPasswordAccess, color = lux.textPrimary, maxLines = 1)
                         }
                     }
                 }
@@ -409,8 +412,8 @@ fun SupervisorProfileScreen(
                     LuxuryCard(onClick = { onNavigate(AppRoute.MemberProfile(m.id)) }) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column {
-                                Text(m.fullName, color = WarmIvory, style = MaterialTheme.typography.titleSmall)
-                                Text(m.membershipNumber, color = MetallicGold, style = MaterialTheme.typography.labelSmall)
+                                Text(m.fullName, color = lux.textPrimary, style = MaterialTheme.typography.titleSmall)
+                                Text(m.membershipNumber, color = lux.goldAccent, style = MaterialTheme.typography.labelSmall)
                             }
                             StatusPill(m.status)
                         }
@@ -420,8 +423,8 @@ fun SupervisorProfileScreen(
             item { SectionHeader(title = strings.recentActivities) }
             items(supLogs.take(10), key = { it.id }) { log ->
                 LuxuryCard {
-                    Text("${log.actionType} • ${log.targetName}", color = ChampagneGold, style = MaterialTheme.typography.titleSmall)
-                    Text("${log.dateText} ${log.timeText} • ${log.newValue}", color = MutedLilac, style = MaterialTheme.typography.bodySmall)
+                    Text("${log.actionType} • ${log.targetName}", color = lux.headlineGold, style = MaterialTheme.typography.titleSmall)
+                    Text("${log.dateText} ${log.timeText} • ${log.newValue}", color = lux.textSecondary, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -434,6 +437,7 @@ fun PermissionsManagementScreen(
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val roles by viewModel.roles.collectAsStateWithLifecycle()
     val users by viewModel.users.collectAsStateWithLifecycle()
     val actor = viewModel.actorOrDefault()
@@ -443,26 +447,26 @@ fun PermissionsManagementScreen(
     var editingUser by remember { mutableStateOf<UserAccount?>(null) }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = { ArtClubTopBar(title = strings.permissionsManagement, canNavigateBack = true, onBack = onBack) }
     ) { innerPadding ->
         Column(Modifier.fillMaxSize().padding(innerPadding)) {
             Surface(
-                color = DarkViolet,
-                border = BorderStroke(1.dp, MetallicGold.copy(alpha = 0.45f)),
+                color = lux.surface,
+                border = BorderStroke(1.dp, lux.goldAccent.copy(alpha = 0.45f)),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Lock, contentDescription = null, tint = MetallicGold)
+                    Icon(Icons.Default.Lock, contentDescription = null, tint = lux.goldAccent)
                     Spacer(Modifier.width(10.dp))
-                    Text(strings.permissionMatrixNote, style = MaterialTheme.typography.bodySmall, color = ChampagneGold)
+                    Text(strings.permissionMatrixNote, style = MaterialTheme.typography.bodySmall, color = lux.headlineGold)
                 }
             }
 
-            TabRow(selectedTabIndex = tabIdx, containerColor = DarkViolet, contentColor = MetallicGold) {
-                Tab(selected = tabIdx == 0, onClick = { tabIdx = 0 }, text = { Text("Roles Matrix") })
-                Tab(selected = tabIdx == 1, onClick = { tabIdx = 1 }, text = { Text("User Assignments") })
+            TabRow(selectedTabIndex = tabIdx, containerColor = lux.surface, contentColor = lux.goldAccent) {
+                Tab(selected = tabIdx == 0, onClick = { tabIdx = 0 }, text = { Text(strings.rolesMatrix) })
+                Tab(selected = tabIdx == 1, onClick = { tabIdx = 1 }, text = { Text(strings.userAssignments) })
             }
 
             if (tabIdx == 0) {
@@ -483,8 +487,8 @@ fun PermissionsManagementScreen(
                             ) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(if (strings.isArabic) roleDef.nameAr else roleDef.nameEn, style = MaterialTheme.typography.titleMedium, color = ChampagneGold)
-                                        Text("${roleDef.permissions.size} / ${ClubPermission.entries.size} permissions • Rank ${roleDef.rank}", style = MaterialTheme.typography.labelSmall, color = MutedLilac)
+                                        Text(if (strings.isArabic) roleDef.nameAr else roleDef.nameEn, style = MaterialTheme.typography.titleMedium, color = lux.headlineGold)
+                                        Text("${roleDef.permissions.size} / ${ClubPermission.entries.size} • Rank ${roleDef.rank}", style = MaterialTheme.typography.labelSmall, color = lux.textSecondary)
                                     }
                                     if (isHigherOrEqual || !canAssign) {
                                         Icon(Icons.Default.Lock, contentDescription = strings.accessDenied, tint = StatusAmber)
@@ -510,8 +514,8 @@ fun PermissionsManagementScreen(
                                 MemberAvatar(photoUrl = target.photoUrl, size = 44.dp)
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(target.displayName.ifBlank { target.email }, color = WarmIvory, style = MaterialTheme.typography.titleSmall)
-                                    Text(target.clubRole().title(strings.isArabic), color = MetallicGold, style = MaterialTheme.typography.labelSmall)
+                                    Text(target.displayName.ifBlank { target.email }, color = lux.textPrimary, style = MaterialTheme.typography.titleSmall)
+                                    Text(target.clubRole().title(strings.isArabic), color = lux.goldAccent, style = MaterialTheme.typography.labelSmall)
                                 }
                                 StatusPill(if (isSelf) "SELF" else target.accountStatus)
                             }
@@ -546,7 +550,7 @@ fun PermissionsManagementScreen(
                 TextButton(onClick = {
                     viewModel.updateRolePermissions(role, perms.toList())
                     editingRole = null
-                }) { Text(strings.save, color = MetallicGold) }
+                }) { Text(strings.save, color = lux.goldAccent) }
             },
             dismissButton = { TextButton(onClick = { editingRole = null }) { Text(strings.cancel) } }
         )
@@ -570,7 +574,7 @@ fun PermissionsManagementScreen(
                                 perms.clear()
                                 perms.addAll(r.defaultPermissions.map { it.key })
                             }) {
-                                Text(r.nameEn, color = if (chosenRole == r) MetallicGold else MutedLilac)
+                                Text(r.title(strings.isArabic), color = if (chosenRole == r) lux.goldAccent else lux.textSecondary)
                             }
                         }
                     }
@@ -598,7 +602,7 @@ fun PermissionsManagementScreen(
                 TextButton(onClick = {
                     viewModel.assignUserRole(target, chosenRole, perms.toList(), chosenStatus)
                     editingUser = null
-                }) { Text(strings.save, color = MetallicGold) }
+                }) { Text(strings.save, color = lux.goldAccent) }
             },
             dismissButton = { TextButton(onClick = { editingUser = null }) { Text(strings.cancel) } }
         )

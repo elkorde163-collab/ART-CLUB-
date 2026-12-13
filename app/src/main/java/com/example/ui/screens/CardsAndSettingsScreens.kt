@@ -7,7 +7,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +34,7 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.HowToReg
@@ -75,7 +75,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -87,11 +86,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.AuthRepository
 import com.example.localization.AppLanguage
+import com.example.localization.AppThemeMode
+import com.example.localization.LocalAppPreferences
 import com.example.localization.LocalAppStrings
 import com.example.localization.PreferencesStore
 import com.example.model.BackupRecord
 import com.example.model.ClubPermission
-import com.example.model.MembershipCard
 import com.example.model.UserAccount
 import com.example.ui.components.ArtClubTopBar
 import com.example.ui.components.EmptyStateCard
@@ -107,10 +107,9 @@ import com.example.ui.theme.MetallicGold
 import com.example.ui.theme.MutedLilac
 import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.PlumSurface
-import com.example.ui.theme.RoyalPurple
 import com.example.ui.theme.StatusCrimson
-import com.example.ui.theme.StatusEmerald
 import com.example.ui.theme.WarmIvory
+import com.example.ui.theme.luxury
 import com.example.util.ExportHelper
 import com.example.util.QrCodeHelper
 import com.example.viewmodel.ArtClubViewModel
@@ -125,6 +124,7 @@ fun MembershipCardScreen(
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val context = LocalContext.current
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val members by viewModel.members.collectAsStateWithLifecycle()
@@ -137,11 +137,15 @@ fun MembershipCardScreen(
     var dropdownExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = { ArtClubTopBar(title = strings.membershipCard, canNavigateBack = true, onBack = onBack) }
     ) { innerPadding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (cards.isEmpty() && members.isEmpty()) {
@@ -157,7 +161,9 @@ fun MembershipCardScreen(
                         readOnly = true,
                         label = { Text(strings.membershipId) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(dropdownExpanded) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth()
                     )
                     ExposedDropdownMenu(expanded = dropdownExpanded, onDismissRequest = { dropdownExpanded = false }) {
                         cards.forEach { card ->
@@ -173,10 +179,13 @@ fun MembershipCardScreen(
                 val qrBitmap = remember(card.qrPayload) {
                     QrCodeHelper.generateQrBitmap(card.qrPayload.ifBlank { "ARTCLUB|${card.membershipNumber}|${card.fullName}" })
                 }
+                // Keep signature dark obsidian/purple luxury gradient for the physical digital ID card
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(2.dp, Brush.linearGradient(listOf(MetallicGold, ChampagneGold, AntiqueGold))),
-                    modifier = Modifier.fillMaxWidth().testTag("luxury_membership_card")
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("luxury_membership_card")
                 ) {
                     Column(
                         modifier = Modifier
@@ -189,7 +198,10 @@ fun MembershipCardScreen(
                                 Image(
                                     painter = painterResource(id = R.drawable.img_club_logo),
                                     contentDescription = "ART CLUB Crest",
-                                    modifier = Modifier.size(44.dp).clip(CircleShape).border(1.dp, MetallicGold, CircleShape),
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .border(1.dp, MetallicGold, CircleShape),
                                     contentScale = ContentScale.Crop
                                 )
                                 Spacer(Modifier.width(10.dp))
@@ -224,7 +236,9 @@ fun MembershipCardScreen(
                                     Image(
                                         bitmap = qrBitmap.asImageBitmap(),
                                         contentDescription = "Membership QR Code ${card.membershipNumber}",
-                                        modifier = Modifier.size(168.dp).padding(10.dp)
+                                        modifier = Modifier
+                                            .size(168.dp)
+                                            .padding(10.dp)
                                     )
                                 }
                             }
@@ -236,7 +250,9 @@ fun MembershipCardScreen(
                     GoldPrimaryButton(
                         text = strings.exportPdf,
                         icon = Icons.Default.PictureAsPdf,
-                        modifier = Modifier.weight(1f).testTag("export_card_pdf_button")
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("export_card_pdf_button")
                     ) {
                         ExportHelper.exportMembershipCardPdf(context, card)
                             .onSuccess { ExportHelper.shareFile(context, it, "application/pdf", strings.exportPdf) }
@@ -246,13 +262,16 @@ fun MembershipCardScreen(
                             ExportHelper.exportMembershipCardPdf(context, card)
                                 .onSuccess { ExportHelper.printPdfFile(context, it, "ART_CLUB_${card.membershipNumber}") }
                         },
-                        modifier = Modifier.weight(1f).height(50.dp).testTag("print_card_button"),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp)
+                            .testTag("print_card_button"),
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, MetallicGold)
+                        border = BorderStroke(1.dp, lux.goldAccent)
                     ) {
-                        Icon(Icons.Default.Print, contentDescription = null, tint = MetallicGold)
+                        Icon(Icons.Default.Print, contentDescription = null, tint = lux.goldAccent)
                         Spacer(Modifier.width(8.dp))
-                        Text(strings.printCard, color = ChampagneGold)
+                        Text(strings.printCard, color = lux.headlineGold)
                     }
                 }
             }
@@ -266,11 +285,12 @@ fun NotificationsScreen(
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val notifications by viewModel.notifications.collectAsStateWithLifecycle()
     val uid = viewModel.currentUserId
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = {
             ArtClubTopBar(
                 title = strings.notificationsCenter,
@@ -282,7 +302,7 @@ fun NotificationsScreen(
                             onClick = { viewModel.runAction { viewModel.managementRepo.markAllNotificationsRead(notifications) } },
                             modifier = Modifier.testTag("mark_all_notifications_read")
                         ) {
-                            Icon(Icons.Default.DoneAll, contentDescription = strings.markAllRead, tint = MetallicGold)
+                            Icon(Icons.Default.DoneAll, contentDescription = strings.markAllRead, tint = lux.goldAccent)
                         }
                     }
                 }
@@ -290,7 +310,10 @@ fun NotificationsScreen(
         }
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -304,11 +327,11 @@ fun NotificationsScreen(
                         onClick = { if (unread) viewModel.runAction { viewModel.managementRepo.markNotificationRead(notif.id) } }
                     ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(notif.title, color = if (unread) MetallicGold else ChampagneGold, style = MaterialTheme.typography.titleSmall)
+                            Text(notif.title, color = if (unread) lux.goldAccent else lux.headlineGold, style = MaterialTheme.typography.titleSmall)
                             StatusPill(if (unread) "NEW" else "READ")
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text(notif.body, color = WarmIvory, style = MaterialTheme.typography.bodySmall)
+                        Text(notif.body, color = lux.textPrimary, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -323,29 +346,62 @@ fun GeneralSettingsScreen(
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val scope = rememberCoroutineScope()
     val settings by viewModel.clubSettings.collectAsStateWithLifecycle()
-    val prefs by preferencesStore.preferencesFlow.collectAsStateWithLifecycle(initialValue = com.example.localization.LocalAppPreferences())
+    val prefs by preferencesStore.preferencesFlow.collectAsStateWithLifecycle(initialValue = LocalAppPreferences())
     val canEdit = viewModel.hasPerm(ClubPermission.MANAGE_SETTINGS)
 
     var clubName by remember(settings.clubName) { mutableStateOf(settings.clubName) }
     var slogan by remember(settings.slogan) { mutableStateOf(settings.slogan) }
-    var primaryHex by remember(settings.primaryAccentHex) { mutableStateOf(settings.primaryAccentHex) }
-    var secondaryHex by remember(settings.secondaryAccentHex) { mutableStateOf(settings.secondaryAccentHex) }
+    val primaryHex by remember(settings.primaryAccentHex) { mutableStateOf(settings.primaryAccentHex) }
+    val secondaryHex by remember(settings.secondaryAccentHex) { mutableStateOf(settings.secondaryAccentHex) }
     var timeoutMin by remember(settings.sessionTimeoutMinutes) { mutableLongStateOf(settings.sessionTimeoutMinutes) }
     var autoApprove by remember(settings.autoApproveRegistrations) { mutableStateOf(settings.autoApproveRegistrations) }
     var notifsEnabled by remember(settings.notificationsEnabled) { mutableStateOf(settings.notificationsEnabled) }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = { ArtClubTopBar(title = strings.generalSettings, canNavigateBack = true, onBack = onBack) }
     ) { innerPadding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             LuxuryCard(highlightGold = true) {
-                Text(strings.defaultLanguageSetting, color = ChampagneGold, style = MaterialTheme.typography.titleSmall)
+                Text(strings.themeModeLabel, color = lux.headlineGold, style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = prefs.themeMode == AppThemeMode.DARK,
+                        onClick = { scope.launch { preferencesStore.setThemeMode(AppThemeMode.DARK) } },
+                        label = { Text(strings.themeDark) },
+                        modifier = Modifier.testTag("theme_chip_dark")
+                    )
+                    FilterChip(
+                        selected = prefs.themeMode == AppThemeMode.LIGHT,
+                        onClick = { scope.launch { preferencesStore.setThemeMode(AppThemeMode.LIGHT) } },
+                        label = { Text(strings.themeLight) },
+                        modifier = Modifier.testTag("theme_chip_light")
+                    )
+                    FilterChip(
+                        selected = prefs.themeMode == AppThemeMode.SYSTEM,
+                        onClick = { scope.launch { preferencesStore.setThemeMode(AppThemeMode.SYSTEM) } },
+                        label = { Text(strings.themeSystem) },
+                        modifier = Modifier.testTag("theme_chip_system")
+                    )
+                }
+            }
+
+            LuxuryCard(highlightGold = true) {
+                Text(strings.defaultLanguageSetting, color = lux.headlineGold, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     FilterChip(
@@ -365,7 +421,7 @@ fun GeneralSettingsScreen(
             OutlinedTextField(value = slogan, onValueChange = { slogan = it }, enabled = canEdit, label = { Text(strings.sloganSetting) }, modifier = Modifier.fillMaxWidth())
 
             LuxuryCard {
-                Text(strings.sessionTimeoutMinutes, color = ChampagneGold, style = MaterialTheme.typography.titleSmall)
+                Text(strings.sessionTimeoutMinutes, color = lux.headlineGold, style = MaterialTheme.typography.titleSmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(5L, 15L, 30L, 60L, 120L).forEach { mins ->
                         FilterChip(
@@ -376,17 +432,22 @@ fun GeneralSettingsScreen(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Auto-Approve Applications", color = WarmIvory)
+                    Text(strings.autoApproveApps, color = lux.textPrimary)
                     Switch(checked = autoApprove, enabled = canEdit, onCheckedChange = { autoApprove = it })
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(strings.notificationsCenter, color = WarmIvory)
+                    Text(strings.notificationsCenter, color = lux.textPrimary)
                     Switch(checked = notifsEnabled, enabled = canEdit, onCheckedChange = { notifsEnabled = it })
                 }
             }
 
             if (canEdit) {
-                GoldPrimaryButton(text = strings.save, modifier = Modifier.fillMaxWidth().testTag("save_general_settings_button")) {
+                GoldPrimaryButton(
+                    text = strings.save,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("save_general_settings_button")
+                ) {
                     val updated = settings.copy(
                         clubName = clubName,
                         slogan = slogan,
@@ -414,6 +475,7 @@ fun BackupRestoreScreen(
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val context = LocalContext.current
     val backups by viewModel.backups.collectAsStateWithLifecycle()
     val canBackup = viewModel.hasPerm(ClubPermission.MANAGE_BACKUPS)
@@ -421,11 +483,14 @@ fun BackupRestoreScreen(
     var restoreTarget by remember { mutableStateOf<BackupRecord?>(null) }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = { ArtClubTopBar(title = strings.backupRestore, canNavigateBack = true, onBack = onBack) }
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -442,7 +507,9 @@ fun BackupRestoreScreen(
                         GoldPrimaryButton(
                             text = strings.createBackup,
                             icon = Icons.Default.Backup,
-                            modifier = Modifier.fillMaxWidth().testTag("create_backup_button")
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("create_backup_button")
                         ) {
                             viewModel.runAction("✔") {
                                 viewModel.managementRepo.createBackupSnapshot(viewModel.actorOrDefault(), backupLabel)
@@ -457,21 +524,28 @@ fun BackupRestoreScreen(
             } else {
                 items(backups, key = { it.id }) { b ->
                     LuxuryCard {
-                        Text(b.backupName, color = ChampagneGold, style = MaterialTheme.typography.titleMedium)
-                        Text("Members: ${b.membersCount} • Supervisors: ${b.supervisorsCount} • Events: ${b.eventsCount}", color = MutedLilac, style = MaterialTheme.typography.bodySmall)
+                        Text(b.backupName, color = lux.headlineGold, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "${b.membersCount} • ${b.supervisorsCount} • ${b.eventsCount}",
+                            color = lux.textSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = {
-                                ExportHelper.exportBackupJsonFile(context, b.backupName, b.snapshotJson)
-                                    .onSuccess { ExportHelper.shareFile(context, it, "application/json", strings.exportBackupJson) }
-                            }, modifier = Modifier.weight(1f)) {
-                                Text(strings.exportBackupJson, color = ChampagneGold)
+                            OutlinedButton(
+                                onClick = {
+                                    ExportHelper.exportBackupJsonFile(context, b.backupName, b.snapshotJson)
+                                        .onSuccess { ExportHelper.shareFile(context, it, "application/json", strings.exportBackupJson) }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(strings.exportBackupJson, color = lux.headlineGold)
                             }
                             if (canBackup) {
                                 OutlinedButton(onClick = { restoreTarget = b }, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Default.Restore, contentDescription = null, tint = MetallicGold)
+                                    Icon(Icons.Default.Restore, contentDescription = null, tint = lux.goldAccent)
                                     Spacer(Modifier.width(4.dp))
-                                    Text(strings.restoreBackup, color = MetallicGold)
+                                    Text(strings.restoreBackup, color = lux.goldAccent)
                                 }
                             }
                         }
@@ -490,7 +564,7 @@ fun BackupRestoreScreen(
                 TextButton(onClick = {
                     viewModel.runAction("✔") { viewModel.managementRepo.restoreFromBackup(viewModel.actorOrDefault(), b) }
                     restoreTarget = null
-                }) { Text(strings.restoreBackup, color = MetallicGold) }
+                }) { Text(strings.restoreBackup, color = lux.goldAccent) }
             },
             dismissButton = { TextButton(onClick = { restoreTarget = null }) { Text(strings.cancel) } }
         )
@@ -506,6 +580,7 @@ fun UserAccountSettingsScreen(
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -526,11 +601,15 @@ fun UserAccountSettingsScreen(
     }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = { ArtClubTopBar(title = strings.userAccountSettings, canNavigateBack = true, onBack = onBack) }
     ) { innerPadding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             LuxuryCard(highlightGold = true) {
@@ -538,29 +617,37 @@ fun UserAccountSettingsScreen(
                     MemberAvatar(photoUrl = photoUrl, size = 64.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(account.email, color = ChampagneGold, style = MaterialTheme.typography.titleSmall)
-                        Text(account.clubRole().title(strings.isArabic), color = MetallicGold, style = MaterialTheme.typography.labelMedium)
+                        Text(account.email, color = lux.headlineGold, style = MaterialTheme.typography.titleSmall)
+                        Text(account.clubRole().title(strings.isArabic), color = lux.goldAccent, style = MaterialTheme.typography.labelMedium)
                     }
                     OutlinedButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                        Text(strings.pickPhoto, color = ChampagneGold)
+                        Text(strings.pickPhoto, color = lux.headlineGold)
                     }
                 }
             }
             OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text(strings.fullName) }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = username, onValueChange = { username = it }, label = { Text(strings.username) }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text(strings.phone) }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = bio, onValueChange = { bio = it }, label = { Text("Bio") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = bio, onValueChange = { bio = it }, label = { Text(strings.bioLabel) }, modifier = Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Show Online / Last Seen Status", color = WarmIvory)
+                Text(strings.showOnlineStatus, color = lux.textPrimary)
                 Switch(checked = showLastSeen, onCheckedChange = { showLastSeen = it })
             }
-            GoldPrimaryButton(text = strings.save, modifier = Modifier.fillMaxWidth().testTag("save_account_settings_button")) {
+            GoldPrimaryButton(
+                text = strings.save,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("save_account_settings_button")
+            ) {
                 viewModel.updateOwnProfile(displayName, username, phone, photoUrl)
                 communityViewModel.runAction { communityViewModel.communityRepo.updatePrivacyBio(bio, showLastSeen) }
             }
             OutlinedButton(
                 onClick = { authRepository.signOut(credentialManager, scope) },
-                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("sign_out_button"),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("sign_out_button"),
                 border = BorderStroke(1.dp, StatusCrimson)
             ) {
                 Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, tint = StatusCrimson)
@@ -578,7 +665,9 @@ fun AdminHubScreen(
     onToggleLanguage: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val itemsList = listOf(
+        Triple(strings.attendanceManagement, Icons.Default.FactCheck, AppRoute.AttendanceManagement),
         Triple(strings.membershipApplications, Icons.Default.HowToReg, AppRoute.Applications),
         Triple(strings.supervisorsManagement, Icons.Default.SupervisorAccount, AppRoute.SupervisorsList),
         Triple(strings.permissionsManagement, Icons.Default.Security, AppRoute.PermissionsManagement),
@@ -595,7 +684,7 @@ fun AdminHubScreen(
     )
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = {
             ArtClubTopBar(
                 title = strings.navAdminHub,
@@ -605,7 +694,10 @@ fun AdminHubScreen(
         }
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -614,11 +706,13 @@ fun AdminHubScreen(
                     pair.forEach { (title, icon, route) ->
                         LuxuryCard(
                             onClick = { onNavigate(route) },
-                            modifier = Modifier.weight(1f).testTag("admin_hub_${title.take(14)}")
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("admin_hub_${title.take(14)}")
                         ) {
-                            Icon(icon, contentDescription = title, tint = MetallicGold, modifier = Modifier.size(28.dp))
+                            Icon(icon, contentDescription = title, tint = lux.goldAccent, modifier = Modifier.size(28.dp))
                             Spacer(Modifier.height(10.dp))
-                            Text(title, style = MaterialTheme.typography.titleSmall, color = ChampagneGold, maxLines = 2)
+                            Text(title, style = MaterialTheme.typography.titleSmall, color = lux.headlineGold, maxLines = 2)
                         }
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))

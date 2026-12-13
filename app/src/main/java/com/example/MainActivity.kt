@@ -5,8 +5,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -22,9 +29,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -58,24 +71,23 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-
 import com.example.data.AuthRepository
 import com.example.data.ClubManagementRepository
 import com.example.data.CommunityRepository
 import com.example.data.authStateFlow
-
 import com.example.localization.AppLanguage
+import com.example.localization.AppThemeMode
 import com.example.localization.LocalAppPreferences
 import com.example.localization.LocalAppStrings
 import com.example.localization.PreferencesStore
 import com.example.localization.stringsFor
-
 import com.example.ui.navigation.AppRoute
 import com.example.ui.screens.ActivityLogsScreen
 import com.example.ui.screens.AddSupervisorScreen
 import com.example.ui.screens.AdminHubScreen
 import com.example.ui.screens.AnnouncementsScreen
 import com.example.ui.screens.ApplicationsScreen
+import com.example.ui.screens.AttendanceManagementScreen
 import com.example.ui.screens.AuthLoginScreen
 import com.example.ui.screens.BackupRestoreScreen
 import com.example.ui.screens.CommunicationAssignmentsScreen
@@ -108,21 +120,16 @@ import com.example.ui.screens.ReportsAnalyticsScreen
 import com.example.ui.screens.SupervisorProfileScreen
 import com.example.ui.screens.SupervisorsListScreen
 import com.example.ui.screens.UserAccountSettingsScreen
-
 import com.example.ui.theme.ArtClubTheme
-import com.example.ui.theme.DarkViolet
-import com.example.ui.theme.MetallicGold
-import com.example.ui.theme.MutedLilac
 import com.example.ui.theme.ObsidianBlack
-
+import com.example.ui.theme.PearlCard
+import com.example.ui.theme.luxury
 import com.example.viewmodel.ArtClubViewModel
 import com.example.viewmodel.CommunityViewModel
-
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
-
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -167,6 +174,13 @@ fun ArtClubRoot() {
             LayoutDirection.Ltr
         }
 
+    val systemDark = isSystemInDarkTheme()
+    val isDarkTheme = when (prefs.themeMode) {
+        AppThemeMode.DARK -> true
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.SYSTEM -> systemDark
+    }
+
     val firebaseServices = remember(context) {
         runCatching {
             val app = if (FirebaseApp.getApps(context).isNotEmpty()) {
@@ -206,11 +220,19 @@ fun ArtClubRoot() {
         }
     }
 
+    val toggleTheme: () -> Unit = {
+        scope.launch {
+            val next = if (isDarkTheme) AppThemeMode.LIGHT else AppThemeMode.DARK
+            preferencesStore.setThemeMode(next)
+        }
+    }
+
     CompositionLocalProvider(
         LocalAppStrings provides strings,
         LocalLayoutDirection provides layoutDirection
     ) {
         ArtClubTheme(
+            darkTheme = isDarkTheme,
             primaryAccentHex = prefs.primaryAccentHex,
             secondaryAccentHex = prefs.secondaryAccentHex
         ) {
@@ -241,6 +263,7 @@ fun ArtClubRoot() {
                         authRepository = authRepository,
                         sessionExpiredNotice = sessionExpiredNotice,
                         onToggleLanguage = toggleLanguage,
+                        onToggleTheme = toggleTheme,
                         onAuthSuccess = {
                             sessionExpiredNotice = false
                         }
@@ -283,7 +306,8 @@ fun ArtClubRoot() {
                             onSessionExpired = {
                                 sessionExpiredNotice = true
                             },
-                            onToggleLanguage = toggleLanguage
+                            onToggleLanguage = toggleLanguage,
+                            onToggleTheme = toggleTheme
                         )
                     }
                 }
@@ -304,25 +328,26 @@ private fun FirebaseConfigMissingScreen(
     onToggleLanguage: () -> Unit
 ) {
     val isArabic = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val lux = MaterialTheme.luxury
 
-    androidx.compose.material3.Surface(
+    Surface(
         modifier = Modifier.fillMaxSize(),
-        color = ObsidianBlack
+        color = lux.background
     ) {
-        androidx.compose.foundation.layout.Column(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(24.dp),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = if (isArabic) "ملف إعدادات Firebase مفقود" else "Firebase Configuration Missing",
                 style = MaterialTheme.typography.headlineSmall,
-                color = MetallicGold
+                color = lux.goldAccent
             )
 
-            androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
 
             Text(
                 text = if (isArabic) {
@@ -331,24 +356,24 @@ private fun FirebaseConfigMissingScreen(
                     "This APK was built without app/google-services.json. Add GOOGLE_SERVICES_JSON in GitHub Actions Secrets and rebuild the APK."
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = MutedLilac
+                color = lux.textSecondary
             )
 
             if (errorDetail.isNotBlank()) {
-                androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     text = errorDetail,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MutedLilac
+                    color = lux.textSecondary
                 )
             }
 
-            androidx.compose.foundation.layout.Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(20.dp))
 
-            androidx.compose.material3.OutlinedButton(onClick = onToggleLanguage) {
+            OutlinedButton(onClick = onToggleLanguage) {
                 Text(
                     if (isArabic) "English" else "العربية",
-                    color = MetallicGold
+                    color = lux.goldAccent
                 )
             }
         }
@@ -363,10 +388,12 @@ private fun ArtClubAuthenticatedShell(
     preferencesStore: PreferencesStore,
     timeoutMinutes: Int,
     onSessionExpired: () -> Unit,
-    onToggleLanguage: () -> Unit
+    onToggleLanguage: () -> Unit,
+    onToggleTheme: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val lux = MaterialTheme.luxury
 
     val credentialManager = remember(context) {
         CredentialManager.create(context)
@@ -453,7 +480,17 @@ private fun ArtClubAuthenticatedShell(
         }
     }
 
-    Box(
+    val tabs = listOf(
+        Triple(AppRoute.Dashboard, strings.navDashboard, Icons.Default.Dashboard),
+        Triple(AppRoute.MembersList, strings.navMembers, Icons.Default.Group),
+        Triple(AppRoute.CommunityHome, strings.navCommunity, Icons.Default.Forum),
+        Triple(AppRoute.EventsFeed, strings.navEvents, Icons.Default.Event),
+        Triple(AppRoute.AdminHub, strings.navAdminHub, Icons.Default.AdminPanelSettings)
+    )
+
+    val selectedIconColor = if (lux.isDark) ObsidianBlack else PearlCard
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .pointerInput(Unit) {
@@ -465,476 +502,415 @@ private fun ArtClubAuthenticatedShell(
                 }
             }
     ) {
-        Scaffold(
-            containerColor = ObsidianBlack,
-            snackbarHost = {
-                SnackbarHost(snackbarHostState)
-            },
-            bottomBar = {
-                if (isPrimaryTab) {
-                    NavigationBar(
-                        containerColor = DarkViolet,
-                        contentColor = MetallicGold,
-                        windowInsets = WindowInsets.navigationBars
-                    ) {
-                        val tabs = listOf(
-                            Triple(
-                                AppRoute.Dashboard,
-                                strings.navDashboard,
-                                Icons.Default.Dashboard
-                            ),
-                            Triple(
-                                AppRoute.MembersList,
-                                strings.navMembers,
-                                Icons.Default.Group
-                            ),
-                            Triple(
-                                AppRoute.CommunityHome,
-                                strings.navCommunity,
-                                Icons.Default.Forum
-                            ),
-                            Triple(
-                                AppRoute.EventsFeed,
-                                strings.navEvents,
-                                Icons.Default.Event
-                            ),
-                            Triple(
-                                AppRoute.AdminHub,
-                                strings.navAdminHub,
-                                Icons.Default.AdminPanelSettings
-                            )
-                        )
+        val useNavigationRail = maxWidth >= 600.dp
 
-                        tabs.forEach { (route, label, icon) ->
-                            val selected =
-                                currentDest?.hasRoute(route::class) == true
-
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    navigateTo(route)
-                                },
-                                icon = {
-                                    Icon(
-                                        icon,
-                                        contentDescription = label
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = ObsidianBlack,
-                                    selectedTextColor = MetallicGold,
-                                    indicatorColor = MetallicGold,
-                                    unselectedIconColor = MutedLilac,
-                                    unselectedTextColor = MutedLilac
-                                ),
-                                modifier = Modifier.testTag(
-                                    "bottom_tab_${label.take(10)}"
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (useNavigationRail && isPrimaryTab) {
+                NavigationRail(
+                    containerColor = lux.surface,
+                    contentColor = lux.goldAccent,
+                    modifier = Modifier.fillMaxHeight()
+                ) {
+                    Spacer(Modifier.height(16.dp))
+                    tabs.forEach { (route, label, icon) ->
+                        val selected = currentDest?.hasRoute(route::class) == true
+                        NavigationRailItem(
+                            selected = selected,
+                            onClick = { navigateTo(route) },
+                            icon = { Icon(icon, contentDescription = label) },
+                            label = {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                            )
-                        }
+                            },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = selectedIconColor,
+                                selectedTextColor = lux.goldAccent,
+                                indicatorColor = lux.goldAccent,
+                                unselectedIconColor = lux.textSecondary,
+                                unselectedTextColor = lux.textSecondary
+                            ),
+                            modifier = Modifier.testTag("rail_tab_${label.take(10)}")
+                        )
                     }
                 }
             }
-        ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = AppRoute.Dashboard,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(
-                        bottom = innerPadding.calculateBottomPadding()
-                    )
-            ) {
-                composable<AppRoute.Dashboard> {
-                    DashboardScreen(
-                        artViewModel,
-                        navigateTo,
-                        onToggleLanguage
-                    )
-                }
 
-                composable<AppRoute.MembersList> {
-                    MembersListScreen(
-                        artViewModel,
-                        navigateTo
-                    )
-                }
+            Scaffold(
+                modifier = Modifier.weight(1f),
+                containerColor = lux.background,
+                snackbarHost = {
+                    SnackbarHost(snackbarHostState)
+                },
+                bottomBar = {
+                    if (!useNavigationRail && isPrimaryTab) {
+                        NavigationBar(
+                            containerColor = lux.surface,
+                            contentColor = lux.goldAccent,
+                            windowInsets = WindowInsets.navigationBars
+                        ) {
+                            tabs.forEach { (route, label, icon) ->
+                                val selected = currentDest?.hasRoute(route::class) == true
 
-                composable<AppRoute.AddMember> {
-                    MemberFormScreen(
-                        viewModel = artViewModel,
-                        onBack = {
-                            navController.popBackStack()
-                        },
-                        onSaved = { newId ->
-                            navController.popBackStack()
-                            navController.navigate(
-                                AppRoute.MemberProfile(newId)
-                            )
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { navigateTo(route) },
+                                    icon = { Icon(icon, contentDescription = label) },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = selectedIconColor,
+                                        selectedTextColor = lux.goldAccent,
+                                        indicatorColor = lux.goldAccent,
+                                        unselectedIconColor = lux.textSecondary,
+                                        unselectedTextColor = lux.textSecondary
+                                    ),
+                                    modifier = Modifier.testTag("bottom_tab_${label.take(10)}")
+                                )
+                            }
                         }
-                    )
+                    }
                 }
+            ) { innerPadding ->
+                NavHost(
+                    navController = navController,
+                    startDestination = AppRoute.Dashboard,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = innerPadding.calculateBottomPadding())
+                ) {
+                    composable<AppRoute.Dashboard> {
+                        DashboardScreen(
+                            viewModel = artViewModel,
+                            communityViewModel = communityViewModel,
+                            onNavigate = navigateTo,
+                            onToggleLanguage = onToggleLanguage,
+                            onToggleTheme = onToggleTheme
+                        )
+                    }
 
-                composable<AppRoute.MemberProfile> { entry ->
-                    val args = entry.toRoute<AppRoute.MemberProfile>()
+                    composable<AppRoute.MembersList> {
+                        MembersListScreen(
+                            artViewModel,
+                            navigateTo
+                        )
+                    }
 
-                    MemberProfileScreen(
-                        viewModel = artViewModel,
-                        memberId = args.memberId,
-                        onBack = {
-                            navController.popBackStack()
-                        },
-                        onEdit = {
-                            navController.navigate(
-                                AppRoute.EditMember(args.memberId)
-                            )
-                        },
-                        onViewCard = {
-                            navController.navigate(
-                                AppRoute.MembershipCard(args.memberId)
-                            )
+                    composable<AppRoute.AddMember> {
+                        MemberFormScreen(
+                            viewModel = artViewModel,
+                            onBack = { navController.popBackStack() },
+                            onSaved = { newId ->
+                                navController.popBackStack()
+                                navController.navigate(AppRoute.MemberProfile(newId))
+                            }
+                        )
+                    }
+
+                    composable<AppRoute.MemberProfile> { entry ->
+                        val args = entry.toRoute<AppRoute.MemberProfile>()
+
+                        MemberProfileScreen(
+                            viewModel = artViewModel,
+                            memberId = args.memberId,
+                            onBack = { navController.popBackStack() },
+                            onEdit = { navController.navigate(AppRoute.EditMember(args.memberId)) },
+                            onViewCard = { navController.navigate(AppRoute.MembershipCard(args.memberId)) }
+                        )
+                    }
+
+                    composable<AppRoute.EditMember> { entry ->
+                        val args = entry.toRoute<AppRoute.EditMember>()
+
+                        MemberFormScreen(
+                            viewModel = artViewModel,
+                            editingMemberId = args.memberId,
+                            onBack = { navController.popBackStack() },
+                            onSaved = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable<AppRoute.SupervisorsList> {
+                        SupervisorsListScreen(
+                            artViewModel,
+                            { navController.popBackStack() },
+                            navigateTo
+                        )
+                    }
+
+                    composable<AppRoute.AddSupervisor> {
+                        AddSupervisorScreen(artViewModel) { navController.popBackStack() }
+                    }
+
+                    composable<AppRoute.SupervisorProfile> { entry ->
+                        val args = entry.toRoute<AppRoute.SupervisorProfile>()
+
+                        SupervisorProfileScreen(
+                            artViewModel,
+                            args.supervisorId,
+                            { navController.popBackStack() },
+                            navigateTo
+                        )
+                    }
+
+                    composable<AppRoute.PermissionsManagement> {
+                        PermissionsManagementScreen(artViewModel) { navController.popBackStack() }
+                    }
+
+                    composable<AppRoute.Applications> {
+                        ApplicationsScreen(artViewModel) { navController.popBackStack() }
+                    }
+
+                    composable<AppRoute.AttendanceManagement> {
+                        AttendanceManagementScreen(artViewModel) { navController.popBackStack() }
+                    }
+
+                    composable<AppRoute.Departments> {
+                        DepartmentsScreen(artViewModel) { navController.popBackStack() }
+                    }
+
+                    composable<AppRoute.ActivityLogs> {
+                        ActivityLogsScreen(artViewModel) { navController.popBackStack() }
+                    }
+
+                    composable<AppRoute.Reports> {
+                        ReportsAnalyticsScreen(artViewModel) { navController.popBackStack() }
+                    }
+
+                    composable<AppRoute.MembershipCard> { entry ->
+                        val args = entry.toRoute<AppRoute.MembershipCard>()
+
+                        MembershipCardScreen(
+                            artViewModel,
+                            args.memberId
+                        ) { navController.popBackStack() }
+                    }
+
+                    composable<AppRoute.Notifications> {
+                        NotificationsScreen(artViewModel) { navController.popBackStack() }
+                    }
+
+                    composable<AppRoute.GeneralSettings> {
+                        GeneralSettingsScreen(
+                            artViewModel,
+                            preferencesStore
+                        ) { navController.popBackStack() }
+                    }
+
+                    composable<AppRoute.BackupRestore> {
+                        BackupRestoreScreen(artViewModel) { navController.popBackStack() }
+                    }
+
+                    composable<AppRoute.UserAccountSettings> {
+                        UserAccountSettingsScreen(
+                            artViewModel,
+                            communityViewModel,
+                            authRepository,
+                            preferencesStore
+                        ) { navController.popBackStack() }
+                    }
+
+                    composable<AppRoute.AdminHub> {
+                        AdminHubScreen(
+                            artViewModel,
+                            navigateTo,
+                            onToggleLanguage
+                        )
+                    }
+
+                    composable<AppRoute.CommunityHome> {
+                        CommunityHomeScreen(
+                            artViewModel,
+                            communityViewModel,
+                            navigateTo,
+                            onToggleLanguage
+                        )
+                    }
+
+                    composable<AppRoute.GroupChats> {
+                        GroupChatsScreen(
+                            artViewModel,
+                            communityViewModel,
+                            { navController.popBackStack() },
+                            navigateTo
+                        )
+                    }
+
+                    composable<AppRoute.PrivateMessages> {
+                        PrivateMessagesScreen(
+                            artViewModel,
+                            communityViewModel,
+                            { navController.popBackStack() }
+                        ) { cid ->
+                            navController.navigate(AppRoute.IndividualConversation(cid))
                         }
-                    )
-                }
+                    }
 
-                composable<AppRoute.EditMember> { entry ->
-                    val args = entry.toRoute<AppRoute.EditMember>()
+                    composable<AppRoute.IndividualConversation> { entry ->
+                        val args = entry.toRoute<AppRoute.IndividualConversation>()
 
-                    MemberFormScreen(
-                        viewModel = artViewModel,
-                        editingMemberId = args.memberId,
-                        onBack = {
+                        ConversationScreen(
+                            artViewModel = artViewModel,
+                            communityViewModel = communityViewModel,
+                            conversationId = args.conversationId,
+                            isGroup = false,
+                            onBack = { navController.popBackStack() },
+                            onOpenGroupManagement = {}
+                        )
+                    }
+
+                    composable<AppRoute.GroupConversation> { entry ->
+                        val args = entry.toRoute<AppRoute.GroupConversation>()
+
+                        ConversationScreen(
+                            artViewModel = artViewModel,
+                            communityViewModel = communityViewModel,
+                            conversationId = args.conversationId,
+                            isGroup = true,
+                            onBack = { navController.popBackStack() },
+                            onOpenGroupManagement = { cid ->
+                                navController.navigate(AppRoute.GroupManagement(cid))
+                            }
+                        )
+                    }
+
+                    composable<AppRoute.GroupManagement> { entry ->
+                        val args = entry.toRoute<AppRoute.GroupManagement>()
+
+                        GroupManagementScreen(
+                            artViewModel,
+                            communityViewModel,
+                            args.conversationId
+                        ) { navController.popBackStack() }
+                    }
+
+                    composable<AppRoute.CreateGroup> {
+                        CreateGroupScreen(
+                            artViewModel,
+                            communityViewModel,
+                            { navController.popBackStack() }
+                        ) { newCid ->
                             navController.popBackStack()
-                        },
-                        onSaved = {
-                            navController.popBackStack()
+                            navController.navigate(AppRoute.GroupConversation(newCid))
                         }
-                    )
-                }
-
-                composable<AppRoute.SupervisorsList> {
-                    SupervisorsListScreen(
-                        artViewModel,
-                        { navController.popBackStack() },
-                        navigateTo
-                    )
-                }
-
-                composable<AppRoute.AddSupervisor> {
-                    AddSupervisorScreen(artViewModel) {
-                        navController.popBackStack()
                     }
-                }
 
-                composable<AppRoute.SupervisorProfile> { entry ->
-                    val args = entry.toRoute<AppRoute.SupervisorProfile>()
-
-                    SupervisorProfileScreen(
-                        artViewModel,
-                        args.supervisorId,
-                        { navController.popBackStack() },
-                        navigateTo
-                    )
-                }
-
-                composable<AppRoute.PermissionsManagement> {
-                    PermissionsManagementScreen(artViewModel) {
-                        navController.popBackStack()
-                    }
-                }
-
-                composable<AppRoute.Applications> {
-                    ApplicationsScreen(artViewModel) {
-                        navController.popBackStack()
-                    }
-                }
-
-                composable<AppRoute.Departments> {
-                    DepartmentsScreen(artViewModel) {
-                        navController.popBackStack()
-                    }
-                }
-
-                composable<AppRoute.ActivityLogs> {
-                    ActivityLogsScreen(artViewModel) {
-                        navController.popBackStack()
-                    }
-                }
-
-                composable<AppRoute.Reports> {
-                    ReportsAnalyticsScreen(artViewModel) {
-                        navController.popBackStack()
-                    }
-                }
-
-                composable<AppRoute.MembershipCard> { entry ->
-                    val args = entry.toRoute<AppRoute.MembershipCard>()
-
-                    MembershipCardScreen(
-                        artViewModel,
-                        args.memberId
-                    ) {
-                        navController.popBackStack()
-                    }
-                }
-
-                composable<AppRoute.Notifications> {
-                    NotificationsScreen(artViewModel) {
-                        navController.popBackStack()
-                    }
-                }
-
-                composable<AppRoute.GeneralSettings> {
-                    GeneralSettingsScreen(
-                        artViewModel,
-                        preferencesStore
-                    ) {
-                        navController.popBackStack()
-                    }
-                }
-
-                composable<AppRoute.BackupRestore> {
-                    BackupRestoreScreen(artViewModel) {
-                        navController.popBackStack()
-                    }
-                }
-
-                composable<AppRoute.UserAccountSettings> {
-                    UserAccountSettingsScreen(
-                        artViewModel,
-                        communityViewModel,
-                        authRepository,
-                        preferencesStore
-                    ) {
-                        navController.popBackStack()
-                    }
-                }
-
-                composable<AppRoute.AdminHub> {
-                    AdminHubScreen(
-                        artViewModel,
-                        navigateTo,
-                        onToggleLanguage
-                    )
-                }
-
-                composable<AppRoute.CommunityHome> {
-                    CommunityHomeScreen(
-                        artViewModel,
-                        communityViewModel,
-                        navigateTo,
-                        onToggleLanguage
-                    )
-                }
-
-                composable<AppRoute.GroupChats> {
-                    GroupChatsScreen(
-                        artViewModel,
-                        communityViewModel,
-                        { navController.popBackStack() },
-                        navigateTo
-                    )
-                }
-
-                composable<AppRoute.PrivateMessages> {
-                    PrivateMessagesScreen(
-                        artViewModel,
-                        communityViewModel,
-                        { navController.popBackStack() }
-                    ) { cid ->
-                        navController.navigate(
-                            AppRoute.IndividualConversation(cid)
-                        )
-                    }
-                }
-
-                composable<AppRoute.IndividualConversation> { entry ->
-                    val args =
-                        entry.toRoute<AppRoute.IndividualConversation>()
-
-                    ConversationScreen(
-                        artViewModel = artViewModel,
-                        communityViewModel = communityViewModel,
-                        conversationId = args.conversationId,
-                        isGroup = false,
-                        onBack = {
-                            navController.popBackStack()
-                        },
-                        onOpenGroupManagement = {}
-                    )
-                }
-
-                composable<AppRoute.GroupConversation> { entry ->
-                    val args =
-                        entry.toRoute<AppRoute.GroupConversation>()
-
-                    ConversationScreen(
-                        artViewModel = artViewModel,
-                        communityViewModel = communityViewModel,
-                        conversationId = args.conversationId,
-                        isGroup = true,
-                        onBack = {
-                            navController.popBackStack()
-                        },
-                        onOpenGroupManagement = { cid ->
-                            navController.navigate(
-                                AppRoute.GroupManagement(cid)
-                            )
+                    composable<AppRoute.CommunicationAssignments> {
+                        CommunicationAssignmentsScreen(
+                            artViewModel,
+                            communityViewModel,
+                            { navController.popBackStack() }
+                        ) { cid ->
+                            navController.navigate(AppRoute.IndividualConversation(cid))
                         }
-                    )
-                }
-
-                composable<AppRoute.GroupManagement> { entry ->
-                    val args =
-                        entry.toRoute<AppRoute.GroupManagement>()
-
-                    GroupManagementScreen(
-                        artViewModel,
-                        communityViewModel,
-                        args.conversationId
-                    ) {
-                        navController.popBackStack()
                     }
-                }
 
-                composable<AppRoute.CreateGroup> {
-                    CreateGroupScreen(
-                        artViewModel,
-                        communityViewModel,
-                        { navController.popBackStack() }
-                    ) { newCid ->
-                        navController.popBackStack()
-                        navController.navigate(
-                            AppRoute.GroupConversation(newCid)
+                    composable<AppRoute.EventsFeed> {
+                        EventsFeedScreen(
+                            artViewModel,
+                            communityViewModel,
+                            navigateTo,
+                            onToggleLanguage
                         )
                     }
-                }
 
-                composable<AppRoute.CommunicationAssignments> {
-                    CommunicationAssignmentsScreen(
-                        artViewModel,
-                        communityViewModel,
-                        { navController.popBackStack() }
-                    ) { cid ->
-                        navController.navigate(
-                            AppRoute.IndividualConversation(cid)
+                    composable<AppRoute.CreateEvent> {
+                        CreateEventScreen(
+                            artViewModel,
+                            communityViewModel
+                        ) { navController.popBackStack() }
+                    }
+
+                    composable<AppRoute.EditEvent> { entry ->
+                        val args = entry.toRoute<AppRoute.EditEvent>()
+
+                        CreateEventScreen(
+                            artViewModel = artViewModel,
+                            communityViewModel = communityViewModel,
+                            editingEventId = args.eventId
+                        ) { navController.popBackStack() }
+                    }
+
+                    composable<AppRoute.EventDetails> { entry ->
+                        val args = entry.toRoute<AppRoute.EventDetails>()
+
+                        EventDetailsScreen(
+                            artViewModel,
+                            communityViewModel,
+                            args.eventId,
+                            { navController.popBackStack() },
+                            navigateTo
                         )
                     }
-                }
 
-                composable<AppRoute.EventsFeed> {
-                    EventsFeedScreen(
-                        artViewModel,
-                        communityViewModel,
-                        navigateTo,
-                        onToggleLanguage
-                    )
-                }
+                    composable<AppRoute.EventRegistrations> { entry ->
+                        val args = entry.toRoute<AppRoute.EventRegistrations>()
 
-                composable<AppRoute.CreateEvent> {
-                    CreateEventScreen(
-                        artViewModel,
-                        communityViewModel
-                    ) {
-                        navController.popBackStack()
+                        EventRegistrationsScreen(
+                            communityViewModel,
+                            artViewModel,
+                            args.eventId
+                        ) { navController.popBackStack() }
                     }
-                }
 
-                composable<AppRoute.EventDetails> { entry ->
-                    val args = entry.toRoute<AppRoute.EventDetails>()
+                    composable<AppRoute.EventAttendance> { entry ->
+                        val args = entry.toRoute<AppRoute.EventAttendance>()
 
-                    EventDetailsScreen(
-                        artViewModel,
-                        communityViewModel,
-                        args.eventId,
-                        { navController.popBackStack() },
-                        navigateTo
-                    )
-                }
-
-                composable<AppRoute.EventRegistrations> { entry ->
-                    val args =
-                        entry.toRoute<AppRoute.EventRegistrations>()
-
-                    EventRegistrationsScreen(
-                        communityViewModel,
-                        artViewModel,
-                        args.eventId
-                    ) {
-                        navController.popBackStack()
+                        EventAttendanceScreen(
+                            communityViewModel,
+                            artViewModel,
+                            args.eventId
+                        ) { navController.popBackStack() }
                     }
-                }
 
-                composable<AppRoute.EventAttendance> { entry ->
-                    val args =
-                        entry.toRoute<AppRoute.EventAttendance>()
-
-                    EventAttendanceScreen(
-                        communityViewModel,
-                        artViewModel,
-                        args.eventId
-                    ) {
-                        navController.popBackStack()
+                    composable<AppRoute.Announcements> {
+                        AnnouncementsScreen(
+                            artViewModel,
+                            communityViewModel,
+                            { navController.popBackStack() }
+                        ) {
+                            navController.navigate(AppRoute.CreateAnnouncement)
+                        }
                     }
-                }
 
-                composable<AppRoute.Announcements> {
-                    AnnouncementsScreen(
-                        artViewModel,
-                        communityViewModel,
-                        { navController.popBackStack() }
-                    ) {
-                        navController.navigate(
-                            AppRoute.CreateAnnouncement
-                        )
+                    composable<AppRoute.CreateAnnouncement> {
+                        CreateAnnouncementScreen(
+                            artViewModel,
+                            communityViewModel
+                        ) { navController.popBackStack() }
                     }
-                }
 
-                composable<AppRoute.CreateAnnouncement> {
-                    CreateAnnouncementScreen(
-                        artViewModel,
-                        communityViewModel
-                    ) {
-                        navController.popBackStack()
+                    composable<AppRoute.CommunityProfileDetail> { entry ->
+                        val args = entry.toRoute<AppRoute.CommunityProfileDetail>()
+
+                        CommunityProfileScreen(
+                            artViewModel,
+                            communityViewModel,
+                            args.uid,
+                            { navController.popBackStack() }
+                        ) { cid ->
+                            navController.navigate(AppRoute.IndividualConversation(cid))
+                        }
                     }
-                }
 
-                composable<AppRoute.CommunityProfileDetail> { entry ->
-                    val args =
-                        entry.toRoute<AppRoute.CommunityProfileDetail>()
-
-                    CommunityProfileScreen(
-                        artViewModel,
-                        communityViewModel,
-                        args.uid,
-                        { navController.popBackStack() }
-                    ) { cid ->
-                        navController.navigate(
-                            AppRoute.IndividualConversation(cid)
-                        )
+                    composable<AppRoute.ModerationCenter> {
+                        ModerationCenterScreen(
+                            artViewModel,
+                            communityViewModel
+                        ) { navController.popBackStack() }
                     }
-                }
 
-                composable<AppRoute.ModerationCenter> {
-                    ModerationCenterScreen(
-                        artViewModel,
-                        communityViewModel
-                    ) {
-                        navController.popBackStack()
-                    }
-                }
-
-                composable<AppRoute.CommunicationSettings> {
-                    CommunicationSettingsScreen(artViewModel) {
-                        navController.popBackStack()
+                    composable<AppRoute.CommunicationSettings> {
+                        CommunicationSettingsScreen(artViewModel) { navController.popBackStack() }
                     }
                 }
             }

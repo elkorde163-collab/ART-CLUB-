@@ -265,6 +265,22 @@ class CommunityRepository(
                 "updatedAt" to FieldValue.serverTimestamp()
             )
         ).await()
+
+        if (conversation.type == "PRIVATE" || conversation.type == "SUPPORT") {
+            val recipientUid = conversation.participantUids.firstOrNull { it != uid }
+            if (!recipientUid.isNullOrBlank()) {
+                runCatching {
+                    managementRepo.createNotification(
+                        recipientUid = recipientUid,
+                        isGlobal = false,
+                        category = "NEW_MESSAGE",
+                        title = actor.displayName.ifBlank { "ART CLUB" },
+                        body = text.trim().ifBlank { attachmentName }.take(200),
+                        referenceId = conversation.id
+                    )
+                }
+            }
+        }
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e
@@ -615,6 +631,65 @@ class CommunityRepository(
         Result.failure(e)
     }
 
+    suspend fun updateEvent(
+        actor: UserAccount,
+        event: ClubEvent,
+        title: String,
+        description: String,
+        category: String,
+        eventDate: String,
+        startTime: String,
+        endTime: String,
+        location: String,
+        onlineMeeting: Boolean,
+        meetingLink: String,
+        targetAudience: String,
+        approvalRequired: Boolean,
+        maxCapacity: Long,
+        instructions: String,
+        posterUrl: String
+    ): Result<Unit> = try {
+        requireUid()
+        db.collection("events").document(event.id).update(
+            mapOf(
+                "title" to title.trim().take(160),
+                "description" to description.trim().take(2500),
+                "posterUrl" to posterUrl.trim().take(500),
+                "category" to category.take(80),
+                "eventDate" to eventDate.ifBlank { event.eventDate }.take(32),
+                "startTime" to startTime.ifBlank { event.startTime }.take(32),
+                "endTime" to endTime.ifBlank { event.endTime }.take(32),
+                "location" to location.ifBlank { event.location }.take(200),
+                "onlineMeeting" to onlineMeeting,
+                "meetingLink" to meetingLink.trim().take(500),
+                "targetAudience" to targetAudience.ifBlank { "All Members" }.take(120),
+                "approvalRequired" to approvalRequired,
+                "maxCapacity" to maxCapacity.coerceIn(1L, 100000L),
+                "instructions" to instructions.trim().take(1000),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+        managementRepo.logActivity(actor, "UPDATE_EVENT", "EVENT", event.id, title.trim())
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.UPDATE, "events/${event.id}")
+        Result.failure(e)
+    }
+
+    suspend fun deleteEvent(actor: UserAccount, event: ClubEvent): Result<Unit> = try {
+        requireUid()
+        db.collection("events").document(event.id).delete().await()
+        managementRepo.logActivity(actor, "DELETE_EVENT", "EVENT", event.id, event.title)
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.DELETE, "events/${event.id}")
+        Result.failure(e)
+    }
+
     suspend fun toggleEventInterestOrFavorite(event: ClubEvent, interested: Boolean? = null, favorite: Boolean? = null): Result<Unit> = try {
         val uid = requireUid()
         val updates = mutableMapOf<String, Any>("updatedAt" to FieldValue.serverTimestamp())
@@ -845,6 +920,18 @@ class CommunityRepository(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun deleteAnnouncement(actor: UserAccount, announcement: Announcement): Result<Unit> = try {
+        requireUid()
+        db.collection("announcements").document(announcement.id).delete().await()
+        managementRepo.logActivity(actor, "DELETE_ANNOUNCEMENT", "ANNOUNCEMENT", announcement.id, announcement.title)
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.DELETE, "announcements/${announcement.id}")
         Result.failure(e)
     }
 

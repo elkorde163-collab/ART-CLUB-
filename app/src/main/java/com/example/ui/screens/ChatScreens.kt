@@ -29,7 +29,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Chat
@@ -38,8 +37,8 @@ import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Forward
 import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Forward
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
@@ -80,11 +79,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import com.example.R
 import com.example.localization.LocalAppStrings
 import com.example.model.ChatMessage
-import com.example.model.ClubRole
-import com.example.model.Conversation
 import com.example.ui.components.ArtClubTopBar
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.GoldPrimaryButton
@@ -94,19 +92,17 @@ import com.example.ui.components.MemberAvatar
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
 import com.example.ui.navigation.AppRoute
-import com.example.ui.theme.ChampagneGold
-import com.example.ui.theme.DarkViolet
-import com.example.ui.theme.MetallicGold
-import com.example.ui.theme.MutedLilac
 import com.example.ui.theme.ObsidianBlack
-import com.example.ui.theme.PlumSurface
+import com.example.ui.theme.PearlCard
 import com.example.ui.theme.RoyalPurple
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusCrimson
 import com.example.ui.theme.StatusEmerald
-import com.example.ui.theme.WarmIvory
+import com.example.ui.theme.luxury
 import com.example.viewmodel.ArtClubViewModel
 import com.example.viewmodel.CommunityViewModel
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 @Composable
 fun CommunityHomeScreen(
@@ -116,6 +112,7 @@ fun CommunityHomeScreen(
     onToggleLanguage: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val metrics by communityViewModel.commMetrics.collectAsStateWithLifecycle()
     val profiles by communityViewModel.profiles.collectAsStateWithLifecycle()
     val conversations by communityViewModel.conversations.collectAsStateWithLifecycle()
@@ -123,7 +120,7 @@ fun CommunityHomeScreen(
     val isStaff = actor.clubRole().isStaff()
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = {
             ArtClubTopBar(
                 title = strings.communityHome,
@@ -133,31 +130,46 @@ fun CommunityHomeScreen(
         }
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Box(modifier = Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(20.dp)).background(DarkViolet)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(126.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(lux.surface)
+                ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_community_cover),
                         contentDescription = strings.communityHome,
-                        modifier = Modifier.matchParentSize().alpha(0.45f),
+                        modifier = Modifier
+                            .matchParentSize()
+                            .alpha(if (lux.isDark) 0.45f else 0.25f),
                         contentScale = ContentScale.Crop
                     )
-                    Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                        Text(strings.communityHome, style = MaterialTheme.typography.headlineSmall, color = ChampagneGold)
-                        Text(strings.commDashboard, style = MaterialTheme.typography.bodySmall, color = WarmIvory)
+                    Column(
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(16.dp)
+                    ) {
+                        Text(strings.communityHome, style = MaterialTheme.typography.headlineSmall, color = lux.headlineGold)
+                        Text(strings.commDashboard, style = MaterialTheme.typography.bodySmall, color = lux.textPrimary)
                     }
                 }
             }
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KpiStatTile(strings.groupChats, metrics.groupChats.toString(), Icons.Default.Groups, MetallicGold, Modifier.weight(1f)) {
+                    KpiStatTile(strings.groupChats, metrics.groupChats.toString(), Icons.Default.Groups, lux.goldAccent, Modifier.weight(1f)) {
                         onNavigate(AppRoute.GroupChats)
                     }
-                    KpiStatTile(strings.privateMessages, metrics.privateChats.toString(), Icons.Default.Chat, ChampagneGold, Modifier.weight(1f)) {
+                    KpiStatTile(strings.privateMessages, metrics.privateChats.toString(), Icons.Default.Chat, lux.headlineGold, Modifier.weight(1f)) {
                         onNavigate(AppRoute.PrivateMessages)
                     }
                 }
@@ -174,31 +186,42 @@ fun CommunityHomeScreen(
 
             item {
                 SectionHeader(title = strings.quickActions)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedButton(onClick = { onNavigate(AppRoute.GroupChats) }, modifier = Modifier.testTag("comm_group_chats_btn")) {
-                        Icon(Icons.Default.Groups, contentDescription = null, tint = MetallicGold); Spacer(Modifier.width(6.dp))
-                        Text(strings.groupChats, color = ChampagneGold)
+                        Icon(Icons.Default.Groups, contentDescription = null, tint = lux.goldAccent)
+                        Spacer(Modifier.width(6.dp))
+                        Text(strings.groupChats, color = lux.headlineGold)
                     }
                     OutlinedButton(onClick = { onNavigate(AppRoute.PrivateMessages) }, modifier = Modifier.testTag("comm_private_msgs_btn")) {
-                        Icon(Icons.Default.Chat, contentDescription = null, tint = MetallicGold); Spacer(Modifier.width(6.dp))
-                        Text(strings.privateMessages, color = ChampagneGold)
+                        Icon(Icons.Default.Chat, contentDescription = null, tint = lux.goldAccent)
+                        Spacer(Modifier.width(6.dp))
+                        Text(strings.privateMessages, color = lux.headlineGold)
                     }
                     OutlinedButton(onClick = { onNavigate(AppRoute.Announcements) }, modifier = Modifier.testTag("comm_announcements_btn")) {
-                        Icon(Icons.Default.Campaign, contentDescription = null, tint = MetallicGold); Spacer(Modifier.width(6.dp))
-                        Text(strings.announcements, color = ChampagneGold)
+                        Icon(Icons.Default.Campaign, contentDescription = null, tint = lux.goldAccent)
+                        Spacer(Modifier.width(6.dp))
+                        Text(strings.announcements, color = lux.headlineGold)
                     }
                     if (isStaff) {
                         OutlinedButton(onClick = { onNavigate(AppRoute.CommunicationAssignments) }) {
-                            Icon(Icons.Default.SupportAgent, contentDescription = null, tint = MetallicGold); Spacer(Modifier.width(6.dp))
-                            Text(strings.commAssignments, color = ChampagneGold)
+                            Icon(Icons.Default.SupportAgent, contentDescription = null, tint = lux.goldAccent)
+                            Spacer(Modifier.width(6.dp))
+                            Text(strings.commAssignments, color = lux.headlineGold)
                         }
                         OutlinedButton(onClick = { onNavigate(AppRoute.ModerationCenter) }) {
-                            Icon(Icons.Default.Shield, contentDescription = null, tint = StatusCrimson); Spacer(Modifier.width(6.dp))
-                            Text("${strings.moderationCenter} (${metrics.openReports})", color = WarmIvory)
+                            Icon(Icons.Default.Shield, contentDescription = null, tint = StatusCrimson)
+                            Spacer(Modifier.width(6.dp))
+                            Text("${strings.moderationCenter} (${metrics.openReports})", color = lux.textPrimary)
                         }
                         OutlinedButton(onClick = { onNavigate(AppRoute.CommunicationSettings) }) {
-                            Icon(Icons.Default.Settings, contentDescription = null, tint = MetallicGold); Spacer(Modifier.width(6.dp))
-                            Text(strings.commSettings, color = ChampagneGold)
+                            Icon(Icons.Default.Settings, contentDescription = null, tint = lux.goldAccent)
+                            Spacer(Modifier.width(6.dp))
+                            Text(strings.commSettings, color = lux.headlineGold)
                         }
                     }
                 }
@@ -207,15 +230,22 @@ fun CommunityHomeScreen(
             if (profiles.isNotEmpty()) {
                 item {
                     SectionHeader(title = strings.navMembers)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         profiles.take(15).forEach { prof ->
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.width(72.dp).clickable { onNavigate(AppRoute.CommunityProfileDetail(prof.uid)) }
+                                modifier = Modifier
+                                    .width(72.dp)
+                                    .clickable { onNavigate(AppRoute.CommunityProfileDetail(prof.uid)) }
                             ) {
                                 MemberAvatar(photoUrl = prof.photoUrl, size = 54.dp, goldRing = prof.online)
                                 Spacer(Modifier.height(4.dp))
-                                Text(prof.fullName, style = MaterialTheme.typography.labelSmall, color = WarmIvory, maxLines = 1)
+                                Text(prof.fullName, style = MaterialTheme.typography.labelSmall, color = lux.textPrimary, maxLines = 1)
                             }
                         }
                     }
@@ -234,10 +264,19 @@ fun CommunityHomeScreen(
                             else onNavigate(AppRoute.IndividualConversation(conv.id))
                         }
                     ) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Column(Modifier.weight(1f)) {
-                                Text(conv.title, color = ChampagneGold, style = MaterialTheme.typography.titleSmall)
-                                Text(conv.lastMessageText.ifBlank { conv.description }, color = MutedLilac, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                Text(conv.title, color = lux.headlineGold, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    conv.lastMessageText.ifBlank { conv.description },
+                                    color = lux.textSecondary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1
+                                )
                             }
                             StatusPill(conv.groupCategory)
                         }
@@ -256,6 +295,7 @@ fun GroupChatsScreen(
     onNavigate: (AppRoute) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val conversations by communityViewModel.conversations.collectAsStateWithLifecycle()
     val uid = communityViewModel.currentUserId
     var categoryFilter by remember { mutableStateOf("ALL") }
@@ -267,26 +307,33 @@ fun GroupChatsScreen(
     }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = { ArtClubTopBar(title = strings.groupChats, canNavigateBack = true, onBack = onBack) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { onNavigate(AppRoute.CreateGroup) },
-                containerColor = MetallicGold,
-                contentColor = ObsidianBlack,
+                containerColor = lux.goldAccent,
+                contentColor = if (lux.isDark) ObsidianBlack else PearlCard,
                 modifier = Modifier.testTag("fab_create_group")
             ) { Icon(Icons.Default.GroupAdd, contentDescription = strings.createGroup) }
         }
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 84.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("ALL", "OFFICIAL_CLUB", "DEPARTMENT", "SUPERVISOR_ONLY", "ADMINISTRATION", "CUSTOM").forEach { cat ->
-                        FilterChip(selected = categoryFilter == cat, onClick = { categoryFilter = cat }, label = { Text(cat) })
+                        FilterChip(
+                            selected = categoryFilter == cat,
+                            onClick = { categoryFilter = cat },
+                            label = { Text(if (cat == "ALL") strings.filterAll else cat) }
+                        )
                     }
                 }
             }
@@ -299,10 +346,19 @@ fun GroupChatsScreen(
                         highlightGold = conv.isPublicClubChannel,
                         onClick = { onNavigate(AppRoute.GroupConversation(conv.id)) }
                     ) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Column(Modifier.weight(1f)) {
-                                Text(conv.title, color = ChampagneGold, style = MaterialTheme.typography.titleMedium)
-                                Text(conv.lastMessageText.ifBlank { conv.description }, color = MutedLilac, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                Text(conv.title, color = lux.headlineGold, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    conv.lastMessageText.ifBlank { conv.description },
+                                    color = lux.textSecondary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1
+                                )
                             }
                             if (muted) Icon(Icons.Default.NotificationsOff, contentDescription = strings.mute, tint = StatusAmber)
                         }
@@ -321,6 +377,7 @@ fun PrivateMessagesScreen(
     onOpenConversation: (String) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val conversations by communityViewModel.conversations.collectAsStateWithLifecycle()
     val profiles by communityViewModel.profiles.collectAsStateWithLifecycle()
     val actor = artViewModel.actorOrDefault()
@@ -329,19 +386,22 @@ fun PrivateMessagesScreen(
     var showNewChatDialog by remember { mutableStateOf(false) }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = { ArtClubTopBar(title = strings.privateMessages, canNavigateBack = true, onBack = onBack) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showNewChatDialog = true },
-                containerColor = MetallicGold,
-                contentColor = ObsidianBlack,
+                containerColor = lux.goldAccent,
+                contentColor = if (lux.isDark) ObsidianBlack else PearlCard,
                 modifier = Modifier.testTag("fab_new_private_chat")
             ) { Icon(Icons.Default.Add, contentDescription = strings.privateMessages) }
         }
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 84.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -352,8 +412,13 @@ fun PrivateMessagesScreen(
                     LuxuryCard(onClick = { onOpenConversation(conv.id) }) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
-                                Text(conv.title, color = ChampagneGold, style = MaterialTheme.typography.titleMedium)
-                                Text(conv.lastMessageText.ifBlank { conv.description }, color = MutedLilac, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                Text(conv.title, color = lux.headlineGold, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    conv.lastMessageText.ifBlank { conv.description },
+                                    color = lux.textSecondary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1
+                                )
                             }
                             StatusPill(conv.type)
                         }
@@ -380,8 +445,8 @@ fun PrivateMessagesScreen(
                                 MemberAvatar(photoUrl = p.photoUrl, size = 38.dp)
                                 Spacer(Modifier.width(10.dp))
                                 Column {
-                                    Text(p.fullName, color = WarmIvory, style = MaterialTheme.typography.titleSmall)
-                                    Text(p.departmentName, color = MutedLilac, style = MaterialTheme.typography.labelSmall)
+                                    Text(p.fullName, color = lux.textPrimary, style = MaterialTheme.typography.titleSmall)
+                                    Text(p.departmentName, color = lux.textSecondary, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -404,14 +469,21 @@ fun ConversationScreen(
     onOpenGroupManagement: (String) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val conversations by communityViewModel.conversations.collectAsStateWithLifecycle()
     val conv = remember(conversations, conversationId) { conversations.firstOrNull { it.id == conversationId } }
     val actor = artViewModel.actorOrDefault()
     val uid = communityViewModel.currentUserId
+    val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
     if (conv == null) {
-        Scaffold(containerColor = ObsidianBlack, topBar = { ArtClubTopBar(title = strings.groupChats, canNavigateBack = true, onBack = onBack) }) { p ->
-            Column(Modifier.fillMaxSize().padding(p).padding(16.dp)) { EmptyStateCard(Icons.Default.Chat, strings.noData) }
+        Scaffold(
+            containerColor = lux.background,
+            topBar = { ArtClubTopBar(title = strings.groupChats, canNavigateBack = true, onBack = onBack) }
+        ) { p ->
+            Column(Modifier.fillMaxSize().padding(p).padding(16.dp)) {
+                EmptyStateCard(Icons.Default.Chat, strings.noData)
+            }
         }
         return
     }
@@ -433,7 +505,7 @@ fun ConversationScreen(
                     text = inputText,
                     attachmentType = "IMAGE",
                     attachmentUrl = uri.toString(),
-                    attachmentName = "Photo Attachment"
+                    attachmentName = strings.pickPhoto
                 )
             }
             inputText = ""
@@ -448,7 +520,7 @@ fun ConversationScreen(
                     text = inputText,
                     attachmentType = "DOCUMENT",
                     attachmentUrl = uri.toString(),
-                    attachmentName = "Shared File"
+                    attachmentName = strings.attachFile
                 )
             }
             inputText = ""
@@ -459,7 +531,7 @@ fun ConversationScreen(
     val isArchived = conv.archivedByUids.contains(uid)
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = {
             ArtClubTopBar(
                 title = conv.title,
@@ -468,12 +540,12 @@ fun ConversationScreen(
                 actions = {
                     if (isGroup) {
                         IconButton(onClick = { onOpenGroupManagement(conv.id) }, modifier = Modifier.testTag("open_group_mgmt_btn")) {
-                            Icon(Icons.Default.Settings, contentDescription = strings.groupManagement, tint = MetallicGold)
+                            Icon(Icons.Default.Settings, contentDescription = strings.groupManagement, tint = lux.goldAccent)
                         }
                     }
                     Box {
                         IconButton(onClick = { menuExpanded = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "Options", tint = ChampagneGold)
+                            Icon(Icons.Default.MoreVert, contentDescription = strings.groupManagement, tint = lux.headlineGold)
                         }
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                             DropdownMenuItem(
@@ -486,7 +558,7 @@ fun ConversationScreen(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text(if (isArchived) "Unarchive" else strings.archive) },
+                                text = { Text(if (isArchived) strings.unarchive else strings.archive) },
                                 onClick = {
                                     menuExpanded = false
                                     communityViewModel.runAction {
@@ -502,17 +574,23 @@ fun ConversationScreen(
     ) { innerPadding ->
         Column(Modifier.fillMaxSize().padding(innerPadding)) {
             if (conv.pinnedMessageText.isNotBlank()) {
-                Surface(color = DarkViolet, border = BorderStroke(1.dp, MetallicGold.copy(alpha = 0.5f)), modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    color = lux.surface,
+                    border = BorderStroke(1.dp, lux.goldAccent.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.PushPin, contentDescription = null, tint = MetallicGold, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.PushPin, contentDescription = null, tint = lux.goldAccent, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(conv.pinnedMessageText, color = ChampagneGold, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        Text(conv.pinnedMessageText, color = lux.headlineGold, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                     }
                 }
             }
 
             LazyColumn(
-                modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
                 contentPadding = PaddingValues(vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -522,46 +600,102 @@ fun ConversationScreen(
                     items(messages, key = { it.id }) { msg ->
                         val mine = msg.senderUid == uid
                         var msgMenu by remember { mutableStateOf(false) }
+                        val formattedTime = remember(msg.createdAt) {
+                            msg.createdAt?.toDate()?.let { timeFormatter.format(it) } ?: ""
+                        }
+
                         Surface(
-                            color = if (mine) RoyalPurple.copy(alpha = 0.35f) else PlumSurface,
+                            color = if (mine) lux.bubbleMine else lux.bubbleOther,
                             shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, if (msg.pinned) MetallicGold else MetallicGold.copy(alpha = 0.25f)),
-                            modifier = Modifier.fillMaxWidth().clickable { msgMenu = true }
+                            border = BorderStroke(1.dp, if (msg.pinned) lux.goldAccent else lux.goldAccent.copy(alpha = 0.25f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { msgMenu = true }
                         ) {
                             Column(Modifier.padding(12.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text(msg.senderName, color = MetallicGold, style = MaterialTheme.typography.labelMedium)
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (msg.edited) Text("(${strings.edit}) ", style = MaterialTheme.typography.labelSmall, color = MutedLilac)
-                                        if (mine) Icon(Icons.Default.DoneAll, contentDescription = "Read", tint = ChampagneGold, modifier = Modifier.size(14.dp))
+                                        MemberAvatar(photoUrl = msg.senderPhotoUrl, size = 28.dp)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(msg.senderName, color = lux.goldAccent, style = MaterialTheme.typography.labelMedium)
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (formattedTime.isNotBlank()) {
+                                            Text("$formattedTime ", style = MaterialTheme.typography.labelSmall, color = lux.textSecondary)
+                                        }
+                                        if (msg.edited) {
+                                            Text("(${strings.edit}) ", style = MaterialTheme.typography.labelSmall, color = lux.textSecondary)
+                                        }
+                                        if (mine) {
+                                            Icon(Icons.Default.DoneAll, contentDescription = null, tint = lux.headlineGold, modifier = Modifier.size(14.dp))
+                                        }
                                     }
                                 }
                                 if (msg.replyToSnippet.isNotBlank()) {
-                                    Surface(color = ObsidianBlack.copy(alpha = 0.45f), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                                        Text("↳ ${msg.replyToSnippet}", color = MutedLilac, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(6.dp))
+                                    Surface(
+                                        color = lux.surface,
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            "↳ ${msg.replyToSnippet}",
+                                            color = lux.textSecondary,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            modifier = Modifier.padding(6.dp)
+                                        )
                                     }
                                 }
                                 if (msg.forwardedFrom.isNotBlank()) {
-                                    Text("↪ Forwarded from ${msg.forwardedFrom}", color = ChampagneGold, style = MaterialTheme.typography.labelSmall)
+                                    Text(
+                                        "↪ ${strings.forwardedFrom} ${msg.forwardedFrom}",
+                                        color = lux.headlineGold,
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
                                 }
                                 if (msg.text.isNotBlank()) {
-                                    Text(msg.text, color = WarmIvory, style = MaterialTheme.typography.bodyMedium)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(msg.text, color = lux.textPrimary, style = MaterialTheme.typography.bodyMedium)
                                 }
-                                if (msg.attachmentUrl.isNotBlank()) {
-                                    Text("📎 ${msg.attachmentType}: ${msg.attachmentName}", color = ChampagneGold, style = MaterialTheme.typography.labelSmall)
+                                if (msg.attachmentType == "IMAGE" && msg.attachmentUrl.isNotBlank()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    AsyncImage(
+                                        model = msg.attachmentUrl,
+                                        contentDescription = msg.attachmentName.ifBlank { strings.pickPhoto },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(170.dp)
+                                            .clip(RoundedCornerShape(12.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else if (msg.attachmentUrl.isNotBlank()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text("📎 ${msg.attachmentType}: ${msg.attachmentName}", color = lux.headlineGold, style = MaterialTheme.typography.labelSmall)
                                 }
                                 Spacer(Modifier.height(6.dp))
                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     listOf("❤️", "👍", "🔥", "🎨").forEach { emoji ->
                                         val count = msg.reactions[emoji]?.size ?: 0
                                         Surface(
-                                            color = DarkViolet,
+                                            color = lux.surface,
                                             shape = RoundedCornerShape(50),
                                             modifier = Modifier.clickable {
-                                                communityViewModel.runAction { communityViewModel.communityRepo.toggleMessageReaction(conv.id, msg, emoji) }
+                                                communityViewModel.runAction {
+                                                    communityViewModel.communityRepo.toggleMessageReaction(conv.id, msg, emoji)
+                                                }
                                             }
                                         ) {
-                                            Text(if (count > 0) "$emoji $count" else emoji, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                                            Text(
+                                                if (count > 0) "$emoji $count" else emoji,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = lux.textPrimary,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
                                         }
                                     }
                                 }
@@ -588,29 +722,38 @@ fun ConversationScreen(
             }
 
             if (replyingTo != null) {
-                Surface(color = DarkViolet, modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("${strings.reply}: ${replyingTo?.text?.take(40)}", color = ChampagneGold, style = MaterialTheme.typography.labelSmall)
+                Surface(color = lux.surface, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("${strings.reply}: ${replyingTo?.text?.take(40)}", color = lux.headlineGold, style = MaterialTheme.typography.labelSmall)
                         TextButton(onClick = { replyingTo = null }) { Text(strings.cancel) }
                     }
                 }
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().background(DarkViolet).padding(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(lux.surface)
+                    .padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                    Icon(Icons.Default.PhotoLibrary, contentDescription = strings.pickPhoto, tint = MetallicGold)
+                    Icon(Icons.Default.PhotoLibrary, contentDescription = strings.pickPhoto, tint = lux.goldAccent)
                 }
                 IconButton(onClick = { docPicker.launch("*/*") }) {
-                    Icon(Icons.Default.AttachFile, contentDescription = "Attach File", tint = ChampagneGold)
+                    Icon(Icons.Default.AttachFile, contentDescription = strings.attachFile, tint = lux.headlineGold)
                 }
                 OutlinedTextField(
                     value = inputText,
                     onValueChange = { inputText = it },
                     placeholder = { Text(strings.sendMessageHint) },
-                    modifier = Modifier.weight(1f).testTag("chat_message_input"),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("chat_message_input"),
                     maxLines = 3
                 )
                 IconButton(
@@ -631,7 +774,7 @@ fun ConversationScreen(
                     },
                     modifier = Modifier.testTag("send_message_button")
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = MetallicGold)
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = strings.sendMessageHint, tint = lux.goldAccent)
                 }
             }
         }
@@ -647,7 +790,7 @@ fun ConversationScreen(
                 TextButton(onClick = {
                     communityViewModel.runAction { communityViewModel.communityRepo.editOrDeleteMessage(conv.id, m, newTxt, false) }
                     editingMsg = null
-                }) { Text(strings.save, color = MetallicGold) }
+                }) { Text(strings.save, color = lux.goldAccent) }
             },
             dismissButton = { TextButton(onClick = { editingMsg = null }) { Text(strings.cancel) } }
         )
@@ -658,7 +801,7 @@ fun ConversationScreen(
         AlertDialog(
             onDismissRequest = { reportingMsg = null },
             title = { Text(strings.reportMessage) },
-            text = { OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Reason") }) },
+            text = { OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text(strings.reasonLabel) }) },
             confirmButton = {
                 TextButton(onClick = {
                     communityViewModel.runAction("✔") {
@@ -683,7 +826,7 @@ fun ConversationScreen(
                                 communityViewModel.communityRepo.sendMessage(actor, targetConv, m.text, forwardedFrom = m.senderName)
                             }
                             forwardingMsg = null
-                        }) { Text(targetConv.title, color = ChampagneGold) }
+                        }) { Text(targetConv.title, color = lux.headlineGold) }
                     }
                 }
             },
@@ -701,6 +844,7 @@ fun CreateGroupScreen(
     onCreated: (String) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val profiles by communityViewModel.profiles.collectAsStateWithLifecycle()
     val actor = artViewModel.actorOrDefault()
     var title by remember { mutableStateOf("") }
@@ -710,36 +854,65 @@ fun CreateGroupScreen(
     val selectedUids = remember { mutableStateListOf<String>() }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = { ArtClubTopBar(title = strings.createGroup, canNavigateBack = true, onBack = onBack) }
     ) { innerPadding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Group Title") }, modifier = Modifier.fillMaxWidth().testTag("group_title_input"))
-            OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text(strings.notes) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text(strings.groupTitle) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("group_title_input")
+            )
+            OutlinedTextField(
+                value = description,
+                onValueChange = { description = it },
+                label = { Text(strings.description) },
+                modifier = Modifier.fillMaxWidth()
+            )
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("OFFICIAL_CLUB", "DEPARTMENT", "SUPERVISOR_ONLY", "ADMINISTRATION", "CUSTOM").forEach { cat ->
                     FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat) })
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Public Club Channel", color = WarmIvory)
+                Text(strings.publicChannelLabel, color = lux.textPrimary)
                 Switch(checked = isPublic, onCheckedChange = { isPublic = it })
             }
             SectionHeader(title = strings.navMembers)
             profiles.forEach { p ->
-                Row(Modifier.fillMaxWidth().clickable {
-                    if (selectedUids.contains(p.uid)) selectedUids.remove(p.uid) else selectedUids.add(p.uid)
-                }, verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = selectedUids.contains(p.uid), onCheckedChange = {
-                        if (it) selectedUids.add(p.uid) else selectedUids.remove(p.uid)
-                    })
-                    Text(p.fullName, color = WarmIvory)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            if (selectedUids.contains(p.uid)) selectedUids.remove(p.uid) else selectedUids.add(p.uid)
+                        },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = selectedUids.contains(p.uid),
+                        onCheckedChange = {
+                            if (it) selectedUids.add(p.uid) else selectedUids.remove(p.uid)
+                        }
+                    )
+                    Text(p.fullName, color = lux.textPrimary)
                 }
             }
-            GoldPrimaryButton(text = strings.createGroup, modifier = Modifier.fillMaxWidth().testTag("save_group_button")) {
+            GoldPrimaryButton(
+                text = strings.createGroup,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("save_group_button")
+            ) {
                 communityViewModel.createGroup(actor, title, description, category, "", selectedUids.toList(), isPublic, onCreated)
             }
         }
@@ -754,11 +927,12 @@ fun GroupManagementScreen(
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val conversations by communityViewModel.conversations.collectAsStateWithLifecycle()
     val profiles by communityViewModel.profiles.collectAsStateWithLifecycle()
     val conv = remember(conversations, conversationId) { conversations.firstOrNull { it.id == conversationId } }
     if (conv == null) {
-        Scaffold(containerColor = ObsidianBlack, topBar = { ArtClubTopBar(strings.groupManagement, true, onBack) }) { p ->
+        Scaffold(containerColor = lux.background, topBar = { ArtClubTopBar(strings.groupManagement, true, onBack) }) { p ->
             Column(Modifier.padding(p).padding(16.dp)) { EmptyStateCard(Icons.Default.Groups, strings.noData) }
         }
         return
@@ -771,37 +945,60 @@ fun GroupManagementScreen(
     val admins = remember(conv.id) { mutableStateListOf<String>().apply { addAll(conv.adminUids) } }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = { ArtClubTopBar(title = strings.groupManagement, canNavigateBack = true, onBack = onBack) }
     ) { innerPadding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(strings.titleLabel) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text(strings.description) }, modifier = Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(strings.restrictMessaging, color = StatusAmber)
                 Switch(checked = restricted, onCheckedChange = { restricted = it })
             }
             SectionHeader(title = strings.navMembers)
             profiles.forEach { p ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = parts.contains(p.uid), onCheckedChange = {
-                            if (it) parts.add(p.uid) else parts.remove(p.uid)
-                        })
-                        Text(p.fullName, color = WarmIvory)
+                        Checkbox(
+                            checked = parts.contains(p.uid),
+                            onCheckedChange = {
+                                if (it) parts.add(p.uid) else parts.remove(p.uid)
+                            }
+                        )
+                        Text(p.fullName, color = lux.textPrimary)
                     }
                     OutlinedButton(onClick = {
                         if (admins.contains(p.uid)) admins.remove(p.uid) else admins.add(p.uid)
-                    }) { Text(if (admins.contains(p.uid)) "Admin ✓" else "Make Admin") }
+                    }) { Text(if (admins.contains(p.uid)) strings.adminChecked else strings.makeAdmin) }
                 }
             }
-            GoldPrimaryButton(text = strings.save, modifier = Modifier.fillMaxWidth().testTag("save_group_mgmt_button")) {
+            GoldPrimaryButton(
+                text = strings.save,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("save_group_mgmt_button")
+            ) {
                 communityViewModel.runAction("✔") {
                     val res = communityViewModel.communityRepo.updateGroupManagement(
-                        artViewModel.actorOrDefault(), conv.id, title, desc, parts.toList(), admins.toList(), conv.moderatorUids, restricted
+                        artViewModel.actorOrDefault(),
+                        conv.id,
+                        title,
+                        desc,
+                        parts.toList(),
+                        admins.toList(),
+                        conv.moderatorUids,
+                        restricted
                     )
                     if (res.isSuccess) onBack()
                     res

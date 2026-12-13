@@ -17,6 +17,7 @@ import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import androidx.core.content.FileProvider
+import com.example.model.AttendanceRecord
 import com.example.model.Member
 import com.example.model.MembershipCard
 import java.io.File
@@ -53,6 +54,30 @@ object ExportHelper {
                     m.status,
                     m.registrationDate,
                     m.registrationTime
+                ).joinToString(",") { cell -> "\"${cell.replace("\"", "\"\"")}\"" }
+            ).append('\n')
+        }
+        file.writeText(sb.toString(), Charsets.UTF_8)
+        file
+    }
+
+    fun exportAttendanceCsvExcel(context: Context, records: List<AttendanceRecord>): Result<File> = runCatching {
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val file = File(exportsDir(context), "ART_CLUB_Attendance_$stamp.csv")
+        val sb = StringBuilder()
+        sb.append('\uFEFF')
+        sb.append("Date,Time,Membership ID,Member Name,Department,Status,Notes,Recorded By\n")
+        records.forEach { r ->
+            sb.append(
+                listOf(
+                    r.attendanceDate,
+                    r.attendanceTime,
+                    r.membershipNumber,
+                    r.memberName,
+                    r.departmentName,
+                    r.status,
+                    r.notes,
+                    r.recordedByName
                 ).joinToString(",") { cell -> "\"${cell.replace("\"", "\"\"")}\"" }
             ).append('\n')
         }

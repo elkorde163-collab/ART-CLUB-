@@ -476,6 +476,27 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["clubName", "slogan", "membershipCategories", "sessionTimeoutMinutes", "defaultLanguage", "notificationsEnabled", "allowMemberToMemberChat", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily member attendance check-in record with status, date, time, and audit fields",
+      "type": "object",
+      "properties": {
+        "clubScope": { "type": "string" },
+        "memberId": { "type": "string" },
+        "membershipNumber": { "type": "string" },
+        "memberName": { "type": "string" },
+        "departmentName": { "type": "string" },
+        "attendanceDate": { "type": "string" },
+        "attendanceTime": { "type": "string" },
+        "status": { "type": "string", "enum": ["PRESENT", "ABSENT", "EXCUSED"] },
+        "notes": { "type": "string" },
+        "recordedByUid": { "type": "string" },
+        "recordedByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubScope", "memberId", "membershipNumber", "memberName", "attendanceDate", "attendanceTime", "status", "recordedByUid", "recordedByName", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -488,6 +509,7 @@
     "/membership_applications/{applicationId}": { "schema": { "$ref": "#/entities/MembershipApplication" }, "description": "Membership registration applications" },
     "/departments/{departmentId}": { "schema": { "$ref": "#/entities/Department" }, "description": "Club departments and groups" },
     "/membership_cards/{cardId}": { "schema": { "$ref": "#/entities/MembershipCard" }, "description": "Digital membership cards with QR verification" },
+    "/attendance_records/{recordId}": { "schema": { "$ref": "#/entities/AttendanceRecord" }, "description": "Daily member attendance records" },
     "/activity_logs/{logId}": { "schema": { "$ref": "#/entities/ActivityLog" }, "description": "Immutable audit and activity logs" },
     "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/ClubNotification" }, "description": "In-app and communication notifications" },
     "/conversations/{conversationId}": { "schema": { "$ref": "#/entities/Conversation" }, "description": "Group and private conversations" },

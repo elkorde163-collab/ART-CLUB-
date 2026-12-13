@@ -45,4 +45,6 @@ sealed interface AppRoute {
     @Serializable data class CommunityProfileDetail(val uid: String) : AppRoute
     @Serializable data object ModerationCenter : AppRoute
     @Serializable data object CommunicationSettings : AppRoute
+    @Serializable data object AttendanceManagement : AppRoute
+    @Serializable data class EditEvent(val eventId: String) : AppRoute
 }

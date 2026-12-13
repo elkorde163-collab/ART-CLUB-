@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -53,7 +55,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -72,15 +73,16 @@ import com.example.ui.theme.DarkViolet
 import com.example.ui.theme.MetallicGold
 import com.example.ui.theme.MutedLilac
 import com.example.ui.theme.ObsidianBlack
-import com.example.ui.theme.PlumSurface
+import com.example.ui.theme.PearlCard
 import com.example.ui.theme.RoyalPurple
 import com.example.ui.theme.StatusCrimson
-import com.example.ui.theme.WarmIvory
+import com.example.ui.theme.luxury
 import kotlinx.coroutines.delay
 
 @Composable
 fun LuxurySplashScreen(onFinished: () -> Unit) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     var visible by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (visible) 1f else 0.78f,
@@ -105,9 +107,11 @@ fun LuxurySplashScreen(onFinished: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.radialGradient(
-                    colors = listOf(RoyalPurple.copy(alpha = 0.45f), DarkViolet, ObsidianBlack)
-                )
+                if (lux.isDark) {
+                    Brush.radialGradient(colors = listOf(RoyalPurple.copy(alpha = 0.45f), DarkViolet, ObsidianBlack))
+                } else {
+                    Brush.radialGradient(colors = listOf(lux.cardHighlightEnd, lux.surface, lux.background))
+                }
             )
             .systemBarsPadding(),
         contentAlignment = Alignment.Center
@@ -124,7 +128,7 @@ fun LuxurySplashScreen(onFinished: () -> Unit) {
                     .clip(CircleShape)
                     .border(
                         width = 3.dp,
-                        brush = Brush.linearGradient(listOf(MetallicGold, ChampagneGold, AntiqueGold)),
+                        brush = Brush.linearGradient(listOf(lux.goldAccent, ChampagneGold, AntiqueGold)),
                         shape = CircleShape
                     )
                     .alpha(glowAlpha.coerceAtLeast(0.85f)),
@@ -143,7 +147,7 @@ fun LuxurySplashScreen(onFinished: () -> Unit) {
             Text(
                 text = "ART CLUB",
                 style = MaterialTheme.typography.displayLarge.copy(letterSpacing = 5.sp),
-                color = MetallicGold
+                color = lux.goldAccent
             )
 
             Spacer(Modifier.height(10.dp))
@@ -153,14 +157,14 @@ fun LuxurySplashScreen(onFinished: () -> Unit) {
                     Text(
                         text = "MORE THAN A CLUB — A COMMUNITY OF CREATIVITY AND EXCELLENCE.",
                         style = MaterialTheme.typography.labelMedium,
-                        color = ChampagneGold,
+                        color = lux.headlineGold,
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = strings.brandSlogan,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MutedLilac,
+                        color = lux.textSecondary,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -174,9 +178,11 @@ fun AuthLoginScreen(
     authRepository: AuthRepository,
     sessionExpiredNotice: Boolean,
     onToggleLanguage: () -> Unit,
+    onToggleTheme: () -> Unit = {},
     onAuthSuccess: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -197,16 +203,15 @@ fun AuthLoginScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(ObsidianBlack)
+            .background(lux.background)
     ) {
-        // Luxury Club Lounge Cover Backdrop
         Image(
             painter = painterResource(id = R.drawable.img_community_cover),
             contentDescription = "ART CLUB Luxury Backdrop",
             modifier = Modifier
                 .fillMaxWidth()
                 .height(340.dp)
-                .alpha(0.55f),
+                .alpha(if (lux.isDark) 0.55f else 0.25f),
             contentScale = ContentScale.Crop
         )
         Box(
@@ -214,11 +219,11 @@ fun AuthLoginScreen(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(
-                            ObsidianBlack.copy(alpha = 0.25f),
-                            DarkViolet.copy(alpha = 0.90f),
-                            ObsidianBlack
-                        )
+                        if (lux.isDark) {
+                            listOf(ObsidianBlack.copy(alpha = 0.25f), DarkViolet.copy(alpha = 0.90f), ObsidianBlack)
+                        } else {
+                            listOf(lux.background.copy(alpha = 0.35f), lux.surface.copy(alpha = 0.92f), lux.background)
+                        }
                     )
                 )
         )
@@ -233,17 +238,30 @@ fun AuthLoginScreen(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
             ) {
                 OutlinedButton(
+                    onClick = onToggleTheme,
+                    border = BorderStroke(1.dp, lux.goldAccent.copy(alpha = 0.7f)),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.testTag("login_theme_button")
+                ) {
+                    Icon(
+                        if (lux.isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
+                        contentDescription = strings.themeModeLabel,
+                        tint = lux.goldAccent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                OutlinedButton(
                     onClick = onToggleLanguage,
-                    border = BorderStroke(1.dp, MetallicGold.copy(alpha = 0.7f)),
+                    border = BorderStroke(1.dp, lux.goldAccent.copy(alpha = 0.7f)),
                     shape = RoundedCornerShape(50),
                     modifier = Modifier.testTag("login_language_button")
                 ) {
-                    Icon(Icons.Default.Translate, contentDescription = null, tint = MetallicGold, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Translate, contentDescription = null, tint = lux.goldAccent, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(strings.switchLanguage, color = ChampagneGold)
+                    Text(strings.switchLanguage, color = lux.headlineGold)
                 }
             }
 
@@ -255,7 +273,7 @@ fun AuthLoginScreen(
                     modifier = Modifier
                         .size(116.dp)
                         .clip(CircleShape)
-                        .border(2.5.dp, MetallicGold, CircleShape)
+                        .border(2.5.dp, lux.goldAccent, CircleShape)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_club_logo),
@@ -270,20 +288,20 @@ fun AuthLoginScreen(
                 Text(
                     text = strings.brandName,
                     style = MaterialTheme.typography.displayLarge.copy(letterSpacing = 4.sp),
-                    color = MetallicGold
+                    color = lux.goldAccent
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = strings.signInTitle,
                     style = MaterialTheme.typography.titleLarge,
-                    color = WarmIvory,
+                    color = lux.textPrimary,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = strings.signInSubtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MutedLilac,
+                    color = lux.textSecondary,
                     textAlign = TextAlign.Center
                 )
 
@@ -296,7 +314,7 @@ fun AuthLoginScreen(
                     ) {
                         Column(Modifier.padding(12.dp)) {
                             Text(strings.sessionExpiredTitle, color = StatusCrimson, fontWeight = FontWeight.Bold)
-                            Text(strings.sessionExpiredMsg, color = WarmIvory, style = MaterialTheme.typography.bodySmall)
+                            Text(strings.sessionExpiredMsg, color = lux.textPrimary, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -310,7 +328,7 @@ fun AuthLoginScreen(
                     ) {
                         Text(
                             text = errorMessage.orEmpty(),
-                            color = WarmIvory,
+                            color = lux.textPrimary,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(12.dp)
                         )
@@ -320,9 +338,9 @@ fun AuthLoginScreen(
                 Spacer(Modifier.height(24.dp))
 
                 Surface(
-                    color = PlumSurface.copy(alpha = 0.85f),
+                    color = lux.cardStart.copy(alpha = 0.92f),
                     shape = RoundedCornerShape(22.dp),
-                    border = BorderStroke(1.dp, MetallicGold.copy(alpha = 0.45f)),
+                    border = BorderStroke(1.dp, lux.goldAccent.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -355,14 +373,14 @@ fun AuthLoginScreen(
                                 .testTag("google_sign_in_button"),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MetallicGold,
-                                contentColor = ObsidianBlack
+                                containerColor = lux.goldAccent,
+                                contentColor = if (lux.isDark) ObsidianBlack else PearlCard
                             )
                         ) {
                             if (isLoading) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(22.dp),
-                                    color = ObsidianBlack,
+                                    color = if (lux.isDark) ObsidianBlack else PearlCard,
                                     strokeWidth = 2.5.dp
                                 )
                                 Spacer(Modifier.width(10.dp))
@@ -384,12 +402,12 @@ fun AuthLoginScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            Icon(Icons.Default.Security, contentDescription = null, tint = MetallicGold, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Security, contentDescription = null, tint = lux.goldAccent, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = strings.securityBadge,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MutedLilac
+                                color = lux.textSecondary
                             )
                         }
                     }
@@ -399,7 +417,7 @@ fun AuthLoginScreen(
             Text(
                 text = strings.brandSlogan,
                 style = MaterialTheme.typography.labelSmall,
-                color = ChampagneGold.copy(alpha = 0.8f),
+                color = lux.headlineGold.copy(alpha = 0.85f),
                 textAlign = TextAlign.Center
             )
         }

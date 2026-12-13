@@ -469,3 +469,146 @@ test("Founder session bootstrap succeeds end-to-end including non-existent offic
   );
 });
 
+test("Daily attendance records enforce staff RBAC, valid statuses, and clubScope query filter", async () => {
+  const adminDb = testEnv
+    .authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true })
+    .firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("users").doc(ALICE_UID).set({
+      uid: ALICE_UID,
+      email: "alice@example.com",
+      displayName: "Alice",
+      role: "MEMBER",
+      permissions: [],
+      accountStatus: "ACTIVE",
+      createdAt: tsPast(5000),
+      updatedAt: tsPast(5000),
+    });
+  });
+
+  const now = tsPast(2000);
+  const recId = "mem_1_2026-12-12";
+  // Member cannot create or list attendance records
+  await assertFails(
+    aliceDb.collection("attendance_records").doc(recId).set({
+      clubScope: "ART_CLUB",
+      memberId: "mem_1",
+      membershipNumber: "ART-000001",
+      memberName: "Layla Al-Mansoor",
+      departmentName: "Fine Arts",
+      attendanceDate: "2026-12-12",
+      attendanceTime: "18:05:00",
+      status: "PRESENT",
+      notes: "",
+      recordedByUid: ALICE_UID,
+      recordedByName: "Alice",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("attendance_records").where("clubScope", "==", "ART_CLUB").get()
+  );
+
+  // Invalid attendance status is rejected even for Admin
+  await assertFails(
+    adminDb.collection("attendance_records").doc(recId).set({
+      clubScope: "ART_CLUB",
+      memberId: "mem_1",
+      membershipNumber: "ART-000001",
+      memberName: "Layla Al-Mansoor",
+      departmentName: "Fine Arts",
+      attendanceDate: "2026-12-12",
+      attendanceTime: "18:05:00",
+      status: "UNKNOWN_STATUS",
+      notes: "",
+      recordedByUid: ADMIN_UID,
+      recordedByName: "Founder",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Admin records daily attendance
+  await assertSucceeds(
+    adminDb.collection("attendance_records").doc(recId).set({
+      clubScope: "ART_CLUB",
+      memberId: "mem_1",
+      membershipNumber: "ART-000001",
+      memberName: "Layla Al-Mansoor",
+      departmentName: "Fine Arts",
+      attendanceDate: "2026-12-12",
+      attendanceTime: "18:05:00",
+      status: "PRESENT",
+      notes: "Arrived on time",
+      recordedByUid: ADMIN_UID,
+      recordedByName: "Founder",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Admin can update status & time
+  await assertSucceeds(
+    adminDb.collection("attendance_records").doc(recId).update({
+      status: "EXCUSED",
+      attendanceTime: "18:10:00",
+      notes: "Updated note",
+      recordedByUid: ADMIN_UID,
+      recordedByName: "Founder",
+      updatedAt: tsPast(1000),
+    })
+  );
+
+  // Filtered query succeeds, unfiltered query denied
+  await assertSucceeds(
+    adminDb.collection("attendance_records").where("clubScope", "==", "ART_CLUB").get()
+  );
+  await assertFails(adminDb.collection("attendance_records").get());
+});
+
+test("Events can be edited and deleted by admin/staff", async () => {
+  const adminDb = testEnv
+    .authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true })
+    .firestore();
+
+  const created = tsPast(3000);
+  await assertSucceeds(
+    adminDb.collection("events").doc("evt_edit").set({
+      clubScope: "ART_CLUB",
+      title: "Sculpture Workshop",
+      description: "Clay sculpting fundamentals",
+      category: "Workshops",
+      publicationDate: "2026-12-12",
+      eventDate: "2026-12-25",
+      startTime: "17:00",
+      endTime: "19:00",
+      location: "Studio A",
+      onlineMeeting: false,
+      publisherUid: ADMIN_UID,
+      publisherName: "Founder",
+      approvalRequired: false,
+      maxCapacity: 30,
+      registeredCount: 0,
+      interestedUids: [],
+      favoriteUids: [],
+      status: "PUBLISHED",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  await assertSucceeds(
+    adminDb.collection("events").doc("evt_edit").update({
+      title: "Advanced Sculpture Workshop",
+      location: "Main Studio",
+      updatedAt: tsPast(1000),
+    })
+  );
+
+  await assertSucceeds(adminDb.collection("events").doc("evt_edit").delete());
+});
+
+

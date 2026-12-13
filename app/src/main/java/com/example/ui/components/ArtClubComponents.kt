@@ -1,7 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -42,7 +40,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,18 +64,14 @@ import com.example.R
 import com.example.localization.LocalAppStrings
 import com.example.ui.theme.AntiqueGold
 import com.example.ui.theme.ChampagneGold
-import com.example.ui.theme.DarkViolet
-import com.example.ui.theme.ElevatedViolet
-import com.example.ui.theme.HairlinePurple
 import com.example.ui.theme.MetallicGold
-import com.example.ui.theme.MutedLilac
 import com.example.ui.theme.ObsidianBlack
-import com.example.ui.theme.PlumSurface
+import com.example.ui.theme.PearlCard
 import com.example.ui.theme.RoyalPurple
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusCrimson
 import com.example.ui.theme.StatusEmerald
-import com.example.ui.theme.WarmIvory
+import com.example.ui.theme.luxury
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,12 +85,13 @@ fun ArtClubTopBar(
     actions: @Composable () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     TopAppBar(
         title = {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
-                color = ChampagneGold,
+                color = lux.headlineGold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -113,7 +107,7 @@ fun ArtClubTopBar(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
-                        tint = MetallicGold
+                        tint = lux.goldAccent
                     )
                 }
             }
@@ -130,7 +124,7 @@ fun ArtClubTopBar(
                     Icon(
                         imageVector = Icons.Default.Translate,
                         contentDescription = strings.switchLanguage,
-                        tint = ChampagneGold
+                        tint = lux.headlineGold
                     )
                 }
             }
@@ -144,7 +138,10 @@ fun ArtClubTopBar(
                     BadgedBox(
                         badge = {
                             if (unreadNotifications > 0) {
-                                Badge(containerColor = MetallicGold, contentColor = ObsidianBlack) {
+                                Badge(
+                                    containerColor = lux.goldAccent,
+                                    contentColor = if (lux.isDark) ObsidianBlack else PearlCard
+                                ) {
                                     Text(if (unreadNotifications > 99) "99+" else unreadNotifications.toString())
                                 }
                             }
@@ -153,15 +150,15 @@ fun ArtClubTopBar(
                         Icon(
                             imageVector = Icons.Default.Notifications,
                             contentDescription = strings.notificationsCenter,
-                            tint = MetallicGold
+                            tint = lux.goldAccent
                         )
                     }
                 }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = ObsidianBlack.copy(alpha = 0.96f),
-            titleContentColor = ChampagneGold
+            containerColor = lux.topBarBg,
+            titleContentColor = lux.headlineGold
         )
     )
 }
@@ -173,15 +170,22 @@ fun LuxuryCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val lux = MaterialTheme.luxury
     val border = if (highlightGold) {
-        BorderStroke(1.dp, Brush.linearGradient(listOf(MetallicGold, AntiqueGold, ChampagneGold)))
+        BorderStroke(
+            1.dp,
+            Brush.linearGradient(
+                if (lux.isDark) listOf(MetallicGold, AntiqueGold, ChampagneGold)
+                else listOf(lux.goldAccent, AntiqueGold, lux.goldAccent)
+            )
+        )
     } else {
-        BorderStroke(1.dp, HairlinePurple)
+        BorderStroke(1.dp, lux.borderHairline)
     }
     val containerBrush = Brush.verticalGradient(
         listOf(
-            if (highlightGold) ElevatedViolet else PlumSurface,
-            DarkViolet
+            if (highlightGold) lux.cardHighlightStart else lux.cardStart,
+            if (highlightGold) lux.cardHighlightEnd else lux.cardEnd
         )
     )
     Card(
@@ -210,16 +214,17 @@ fun GoldPrimaryButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val lux = MaterialTheme.luxury
     Button(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.height(50.dp),
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = MetallicGold,
-            contentColor = ObsidianBlack,
-            disabledContainerColor = HairlinePurple,
-            disabledContentColor = MutedLilac
+            containerColor = lux.goldAccent,
+            contentColor = if (lux.isDark) ObsidianBlack else PearlCard,
+            disabledContainerColor = lux.borderHairline,
+            disabledContentColor = lux.textSecondary
         )
     ) {
         if (icon != null) {
@@ -236,13 +241,14 @@ fun MemberAvatar(
     size: Dp = 48.dp,
     goldRing: Boolean = true
 ) {
-    val borderColor = if (goldRing) MetallicGold else HairlinePurple
+    val lux = MaterialTheme.luxury
+    val borderColor = if (goldRing) lux.goldAccent else lux.borderHairline
     Box(
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
             .border(1.5.dp, borderColor, CircleShape)
-            .background(PlumSurface),
+            .background(lux.cardStart),
         contentAlignment = Alignment.Center
     ) {
         if (!photoUrl.isNullOrBlank()) {
@@ -267,14 +273,15 @@ fun MemberAvatar(
 
 @Composable
 fun StatusPill(status: String) {
+    val lux = MaterialTheme.luxury
     val (bg, fg) = when (status.uppercase()) {
-        "ACTIVE", "APPROVED", "REGISTERED", "PUBLISHED", "COMPLETED", "SUCCESS" ->
+        "ACTIVE", "APPROVED", "REGISTERED", "PUBLISHED", "COMPLETED", "SUCCESS", "PRESENT" ->
             StatusEmerald.copy(alpha = 0.18f) to StatusEmerald
-        "PENDING", "NEW", "UNDER_REVIEW", "PENDING_APPROVAL", "WAITLIST", "NEEDS_INFO", "UPCOMING", "ONGOING" ->
+        "PENDING", "NEW", "UNDER_REVIEW", "PENDING_APPROVAL", "WAITLIST", "NEEDS_INFO", "UPCOMING", "ONGOING", "EXCUSED" ->
             StatusAmber.copy(alpha = 0.20f) to StatusAmber
-        "SUSPENDED", "REJECTED", "CANCELLED", "FAILURE", "DENIED", "EXPIRED" ->
+        "SUSPENDED", "REJECTED", "CANCELLED", "FAILURE", "DENIED", "EXPIRED", "ABSENT" ->
             StatusCrimson.copy(alpha = 0.20f) to StatusCrimson
-        else -> RoyalPurple.copy(alpha = 0.28f) to ChampagneGold
+        else -> RoyalPurple.copy(alpha = if (lux.isDark) 0.28f else 0.12f) to lux.headlineGold
     }
     Surface(
         color = bg,
@@ -299,9 +306,10 @@ fun KpiStatTile(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
+    val lux = MaterialTheme.luxury
     LuxuryCard(
         modifier = modifier,
-        highlightGold = accent == MetallicGold,
+        highlightGold = accent == MetallicGold || accent == lux.goldAccent,
         onClick = onClick
     ) {
         Row(
@@ -321,7 +329,7 @@ fun KpiStatTile(
             Text(
                 text = value,
                 style = MaterialTheme.typography.headlineMedium,
-                color = ChampagneGold,
+                color = lux.headlineGold,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -329,7 +337,7 @@ fun KpiStatTile(
         Text(
             text = title,
             style = MaterialTheme.typography.bodySmall,
-            color = MutedLilac,
+            color = lux.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -341,6 +349,7 @@ fun LuxuryGrowthChart(
     data: List<Pair<String, Int>>,
     modifier: Modifier = Modifier
 ) {
+    val lux = MaterialTheme.luxury
     val safeData = if (data.isEmpty()) listOf("—" to 0) else data
     val maxVal = (safeData.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1)
 
@@ -356,11 +365,10 @@ fun LuxuryGrowthChart(
             val barWidth = (slotWidth * 0.44f).coerceIn(14f, 44f)
             val chartHeight = size.height - 16f
 
-            // Subtle horizontal grid lines
             for (step in 0..3) {
                 val y = chartHeight * (step / 3f) + 8f
                 drawLine(
-                    color = HairlinePurple.copy(alpha = 0.5f),
+                    color = lux.borderHairline.copy(alpha = 0.5f),
                     start = Offset(0f, y),
                     end = Offset(size.width, y),
                     strokeWidth = 1.2f
@@ -375,7 +383,7 @@ fun LuxuryGrowthChart(
                 val topY = chartHeight - barH + 8f
 
                 drawRoundRect(
-                    brush = Brush.verticalGradient(listOf(MetallicGold, RoyalPurple)),
+                    brush = Brush.verticalGradient(listOf(lux.goldAccent, RoyalPurple)),
                     topLeft = Offset(cx - barWidth / 2f, topY),
                     size = Size(barWidth, barH),
                     cornerRadius = CornerRadius(10f, 10f)
@@ -387,7 +395,7 @@ fun LuxuryGrowthChart(
             if (safeData.size > 1) {
                 drawPath(
                     path = linePath,
-                    color = ChampagneGold,
+                    color = lux.headlineGold,
                     style = Stroke(width = 3.5f, cap = StrokeCap.Round)
                 )
             }
@@ -401,12 +409,12 @@ fun LuxuryGrowthChart(
                     Text(
                         text = value.toString(),
                         style = MaterialTheme.typography.labelSmall,
-                        color = ChampagneGold
+                        color = lux.headlineGold
                     )
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MutedLilac,
+                        color = lux.textSecondary,
                         maxLines = 1
                     )
                 }
@@ -421,6 +429,7 @@ fun SectionHeader(
     actionLabel: String? = null,
     onActionClick: (() -> Unit)? = null
 ) {
+    val lux = MaterialTheme.luxury
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -431,14 +440,14 @@ fun SectionHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = ChampagneGold,
+            color = lux.headlineGold,
             fontWeight = FontWeight.Bold
         )
         if (actionLabel != null && onActionClick != null) {
             Text(
                 text = actionLabel,
                 style = MaterialTheme.typography.labelMedium,
-                color = MetallicGold,
+                color = lux.goldAccent,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(onClick = onActionClick)
@@ -454,6 +463,7 @@ fun EmptyStateCard(
     message: String,
     modifier: Modifier = Modifier
 ) {
+    val lux = MaterialTheme.luxury
     LuxuryCard(modifier = modifier) {
         Column(
             modifier = Modifier
@@ -464,14 +474,14 @@ fun EmptyStateCard(
             Icon(
                 imageVector = icon,
                 contentDescription = message,
-                tint = MetallicGold.copy(alpha = 0.75f),
+                tint = lux.goldAccent.copy(alpha = 0.75f),
                 modifier = Modifier.size(40.dp)
             )
             Spacer(Modifier.height(10.dp))
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MutedLilac
+                color = lux.textSecondary
             )
         }
     }

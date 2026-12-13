@@ -77,10 +77,11 @@ import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.MetallicGold
 import com.example.ui.theme.MutedLilac
 import com.example.ui.theme.ObsidianBlack
+import com.example.ui.theme.PearlCard
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusCrimson
 import com.example.ui.theme.StatusEmerald
-import com.example.ui.theme.WarmIvory
+import com.example.ui.theme.luxury
 import com.example.util.ExportHelper
 import com.example.viewmodel.ArtClubViewModel
 
@@ -90,6 +91,7 @@ fun MembersListScreen(
     onNavigate: (AppRoute) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val context = LocalContext.current
     val members by viewModel.members.collectAsStateWithLifecycle()
     val canAdd = viewModel.hasPerm(ClubPermission.ADD_MEMBERS)
@@ -120,7 +122,7 @@ fun MembersListScreen(
     }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = {
             ArtClubTopBar(
                 title = strings.membersManagement,
@@ -133,7 +135,7 @@ fun MembersListScreen(
                             },
                             modifier = Modifier.testTag("export_members_excel")
                         ) {
-                            Icon(Icons.Default.TableChart, contentDescription = strings.exportExcel, tint = MetallicGold)
+                            Icon(Icons.Default.TableChart, contentDescription = strings.exportExcel, tint = lux.goldAccent)
                         }
                         IconButton(
                             onClick = {
@@ -145,7 +147,7 @@ fun MembersListScreen(
                             },
                             modifier = Modifier.testTag("export_members_pdf")
                         ) {
-                            Icon(Icons.Default.PictureAsPdf, contentDescription = strings.exportPdf, tint = ChampagneGold)
+                            Icon(Icons.Default.PictureAsPdf, contentDescription = strings.exportPdf, tint = lux.headlineGold)
                         }
                     }
                 }
@@ -155,8 +157,8 @@ fun MembersListScreen(
             if (canAdd) {
                 FloatingActionButton(
                     onClick = { onNavigate(AppRoute.AddMember) },
-                    containerColor = MetallicGold,
-                    contentColor = ObsidianBlack,
+                    containerColor = lux.goldAccent,
+                    contentColor = if (lux.isDark) ObsidianBlack else PearlCard,
                     modifier = Modifier.testTag("fab_add_member")
                 ) {
                     Icon(Icons.Default.Add, contentDescription = strings.addMember)
@@ -177,7 +179,7 @@ fun MembersListScreen(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     label = { Text(strings.searchMembersHint) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MetallicGold) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = lux.goldAccent) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -192,6 +194,7 @@ fun MembersListScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
+                val onChipFg = if (lux.isDark) ObsidianBlack else PearlCard
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -208,8 +211,8 @@ fun MembersListScreen(
                             onClick = { statusFilter = key },
                             label = { Text(label) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MetallicGold,
-                                selectedLabelColor = ObsidianBlack
+                                selectedContainerColor = lux.goldAccent,
+                                selectedLabelColor = onChipFg
                             )
                         )
                     }
@@ -224,8 +227,8 @@ fun MembersListScreen(
                             onClick = { typeFilter = cat },
                             label = { Text(if (cat == "ALL") strings.filterAll else cat) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = ChampagneGold,
-                                selectedLabelColor = ObsidianBlack
+                                selectedContainerColor = lux.headlineGold,
+                                selectedLabelColor = onChipFg
                             )
                         )
                     }
@@ -244,16 +247,16 @@ fun MembersListScreen(
                             MemberAvatar(photoUrl = member.photoUrl, size = 50.dp)
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(member.fullName, style = MaterialTheme.typography.titleMedium, color = WarmIvory)
+                                Text(member.fullName, style = MaterialTheme.typography.titleMedium, color = lux.textPrimary)
                                 Text(
                                     "${member.membershipNumber} • @${member.username}",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MetallicGold
+                                    color = lux.goldAccent
                                 )
                                 Text(
                                     "${member.membershipType} • ${member.departmentName.ifBlank { "-" }}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MutedLilac
+                                    color = lux.textSecondary
                                 )
                             }
                             StatusPill(if (member.archived) "ARCHIVED" else member.status)
@@ -274,6 +277,7 @@ fun MemberFormScreen(
     onSaved: (String) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val members by viewModel.members.collectAsStateWithLifecycle()
     val departments by viewModel.departments.collectAsStateWithLifecycle()
     val supervisors by viewModel.supervisors.collectAsStateWithLifecycle()
@@ -302,13 +306,12 @@ fun MemberFormScreen(
     var deptExpanded by remember { mutableStateOf(false) }
     var catExpanded by remember { mutableStateOf(false) }
 
-    // Android Zero-Permission Photo Picker (Google Play Policy Compliant)
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) photoUrl = uri.toString()
     }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = {
             ArtClubTopBar(
                 title = if (existing == null) strings.addMember else strings.editMember,
@@ -327,8 +330,8 @@ fun MemberFormScreen(
         ) {
             if (existing != null) {
                 LuxuryCard(highlightGold = true) {
-                    Text("${strings.membershipId}: ${existing.membershipNumber}", color = MetallicGold, style = MaterialTheme.typography.titleMedium)
-                    Text("${strings.registrationDate}: ${existing.registrationDate} ${existing.registrationTime}", color = MutedLilac, style = MaterialTheme.typography.bodySmall)
+                    Text("${strings.membershipId}: ${existing.membershipNumber}", color = lux.goldAccent, style = MaterialTheme.typography.titleMedium)
+                    Text("${strings.registrationDate}: ${existing.registrationDate} ${existing.registrationTime}", color = lux.textSecondary, style = MaterialTheme.typography.bodySmall)
                 }
             }
 
@@ -340,9 +343,9 @@ fun MemberFormScreen(
                     },
                     modifier = Modifier.testTag("pick_member_photo_button")
                 ) {
-                    Icon(Icons.Default.PhotoLibrary, contentDescription = null, tint = MetallicGold)
+                    Icon(Icons.Default.PhotoLibrary, contentDescription = null, tint = lux.goldAccent)
                     Spacer(Modifier.width(8.dp))
-                    Text(strings.pickPhoto, color = ChampagneGold)
+                    Text(strings.pickPhoto, color = lux.headlineGold)
                 }
             }
 
@@ -454,6 +457,7 @@ fun MemberProfileScreen(
     onViewCard: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val members by viewModel.members.collectAsStateWithLifecycle()
     val logs by viewModel.activityLogs.collectAsStateWithLifecycle()
     val member = remember(members, memberId) { members.firstOrNull { it.id == memberId } }
@@ -465,7 +469,7 @@ fun MemberProfileScreen(
     val canDelete = viewModel.hasPerm(ClubPermission.DELETE_MEMBERS)
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = {
             ArtClubTopBar(
                 title = strings.memberProfile,
@@ -474,7 +478,7 @@ fun MemberProfileScreen(
                 actions = {
                     if (canEdit && member != null) {
                         IconButton(onClick = onEdit, modifier = Modifier.testTag("edit_member_button")) {
-                            Icon(Icons.Default.Edit, contentDescription = strings.editMember, tint = MetallicGold)
+                            Icon(Icons.Default.Edit, contentDescription = strings.editMember, tint = lux.goldAccent)
                         }
                     }
                 }
@@ -502,8 +506,8 @@ fun MemberProfileScreen(
                         MemberAvatar(photoUrl = member.photoUrl, size = 72.dp, goldRing = true)
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(member.fullName, style = MaterialTheme.typography.headlineSmall, color = ChampagneGold)
-                            Text(member.membershipNumber, style = MaterialTheme.typography.titleMedium, color = MetallicGold)
+                            Text(member.fullName, style = MaterialTheme.typography.headlineSmall, color = lux.headlineGold)
+                            Text(member.membershipNumber, style = MaterialTheme.typography.titleMedium, color = lux.goldAccent)
                             Spacer(Modifier.height(4.dp))
                             StatusPill(if (member.archived) "ARCHIVED" else member.status)
                         }
@@ -549,16 +553,16 @@ fun MemberProfileScreen(
                                     tint = if (member.status == "ACTIVE") StatusAmber else StatusEmerald
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                Text(if (member.status == "ACTIVE") strings.suspend else strings.activate, color = WarmIvory)
+                                Text(if (member.status == "ACTIVE") strings.suspend else strings.activate, color = lux.textPrimary)
                             }
                             OutlinedButton(onClick = {
                                 viewModel.runAction("✔") {
                                     viewModel.managementRepo.changeMemberStatus(viewModel.actorOrDefault(), member, "ACTIVE", archived = false, isRenewal = true)
                                 }
                             }) {
-                                Icon(Icons.Default.Refresh, contentDescription = null, tint = MetallicGold)
+                                Icon(Icons.Default.Refresh, contentDescription = null, tint = lux.goldAccent)
                                 Spacer(Modifier.width(6.dp))
-                                Text(strings.renew, color = ChampagneGold)
+                                Text(strings.renew, color = lux.headlineGold)
                             }
                         }
                         if (canArchive) {
@@ -567,9 +571,9 @@ fun MemberProfileScreen(
                                     viewModel.managementRepo.changeMemberStatus(viewModel.actorOrDefault(), member, "ARCHIVED", archived = true)
                                 }
                             }) {
-                                Icon(Icons.Default.Archive, contentDescription = null, tint = MutedLilac)
+                                Icon(Icons.Default.Archive, contentDescription = null, tint = lux.textSecondary)
                                 Spacer(Modifier.width(6.dp))
-                                Text(strings.archive, color = MutedLilac)
+                                Text(strings.archive, color = lux.textSecondary)
                             }
                         }
                         if (canDelete) {
@@ -589,8 +593,8 @@ fun MemberProfileScreen(
             } else {
                 items(memberHistory, key = { it.id }) { log ->
                     LuxuryCard {
-                        Text("${log.actionType} (${log.dateText} ${log.timeText})", color = ChampagneGold, style = MaterialTheme.typography.titleSmall)
-                        Text("${log.actorName}: ${log.previousValue} → ${log.newValue}", color = MutedLilac, style = MaterialTheme.typography.bodySmall)
+                        Text("${log.actionType} (${log.dateText} ${log.timeText})", color = lux.headlineGold, style = MaterialTheme.typography.titleSmall)
+                        Text("${log.actorName}: ${log.previousValue} → ${log.newValue}", color = lux.textSecondary, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -621,11 +625,12 @@ fun MemberProfileScreen(
 
 @Composable
 private fun ProfileInfoLine(label: String, value: String) {
+    val lux = MaterialTheme.luxury
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MutedLilac)
-        Text(value, style = MaterialTheme.typography.bodyMedium, color = WarmIvory)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = lux.textSecondary)
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = lux.textPrimary)
     }
 }

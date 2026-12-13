@@ -11,8 +11,20 @@ import kotlinx.coroutines.flow.map
 
 private val Context.artClubDataStore by preferencesDataStore(name = "art_club_prefs")
 
+enum class AppThemeMode(val key: String) {
+    DARK("DARK"),
+    LIGHT("LIGHT"),
+    SYSTEM("SYSTEM");
+
+    companion object {
+        fun fromKey(key: String?): AppThemeMode =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: DARK
+    }
+}
+
 data class LocalAppPreferences(
     val language: AppLanguage = AppLanguage.AR,
+    val themeMode: AppThemeMode = AppThemeMode.DARK,
     val primaryAccentHex: String = "#D4AF37",
     val secondaryAccentHex: String = "#6D28D9",
     val sessionTimeoutMinutes: Int = 30,
@@ -23,6 +35,7 @@ data class LocalAppPreferences(
 class PreferencesStore(private val context: Context) {
     private object Keys {
         val LANGUAGE = stringPreferencesKey("language_code")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
         val PRIMARY_ACCENT = stringPreferencesKey("primary_accent_hex")
         val SECONDARY_ACCENT = stringPreferencesKey("secondary_accent_hex")
         val SESSION_TIMEOUT_MIN = intPreferencesKey("session_timeout_minutes")
@@ -33,6 +46,7 @@ class PreferencesStore(private val context: Context) {
     val preferencesFlow: Flow<LocalAppPreferences> = context.artClubDataStore.data.map { prefs ->
         LocalAppPreferences(
             language = AppLanguage.fromCode(prefs[Keys.LANGUAGE]),
+            themeMode = AppThemeMode.fromKey(prefs[Keys.THEME_MODE]),
             primaryAccentHex = prefs[Keys.PRIMARY_ACCENT] ?: "#D4AF37",
             secondaryAccentHex = prefs[Keys.SECONDARY_ACCENT] ?: "#6D28D9",
             sessionTimeoutMinutes = prefs[Keys.SESSION_TIMEOUT_MIN] ?: 30,
@@ -43,6 +57,10 @@ class PreferencesStore(private val context: Context) {
 
     suspend fun setLanguage(language: AppLanguage) {
         context.artClubDataStore.edit { it[Keys.LANGUAGE] = language.code }
+    }
+
+    suspend fun setThemeMode(mode: AppThemeMode) {
+        context.artClubDataStore.edit { it[Keys.THEME_MODE] = mode.key }
     }
 
     suspend fun setThemeAccents(primaryHex: String, secondaryHex: String) {

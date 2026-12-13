@@ -27,6 +27,8 @@ service cloud.firestore {
 
     function isBootstrappedAdmin() {
       return isSignedIn() &&
+             'email' in request.auth.token &&
+             'email_verified' in request.auth.token &&
              request.auth.token.email == 'elkorde163@gmail.com' &&
              request.auth.token.email_verified == true;
     }
@@ -625,6 +627,32 @@ service cloud.firestore {
              isValidTimestamp(data.updatedAt);
     }
 
+    function isValidAttendanceRecord(data) {
+      return data.keys().hasAll([
+               'clubScope', 'memberId', 'membershipNumber', 'memberName',
+               'attendanceDate', 'attendanceTime', 'status',
+               'recordedByUid', 'recordedByName', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'clubScope', 'memberId', 'membershipNumber', 'memberName',
+               'departmentName', 'attendanceDate', 'attendanceTime', 'status',
+               'notes', 'recordedByUid', 'recordedByName', 'createdAt', 'updatedAt'
+             ]) &&
+             data.clubScope == 'ART_CLUB' &&
+             isValidId(data.memberId) &&
+             isBoundedString(data.membershipNumber, 4, 32) &&
+             isBoundedString(data.memberName, 2, 120) &&
+             isOptionalString(data, 'departmentName', 100) &&
+             isBoundedString(data.attendanceDate, 4, 32) &&
+             isBoundedString(data.attendanceTime, 2, 32) &&
+             data.status in ['PRESENT', 'ABSENT', 'EXCUSED'] &&
+             isOptionalString(data, 'notes', 500) &&
+             isValidId(data.recordedByUid) &&
+             isBoundedString(data.recordedByName, 1, 120) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
     // 4. Collection Rules
 
     // Users: Strict PII isolation & anti-privilege-escalation
@@ -869,6 +897,29 @@ service cloud.firestore {
       allow delete: if isValidId(cardId) && isSignedIn() && hasPermission('DELETE_MEMBERS');
     }
 
+    // Daily Member Attendance Records
+    match /attendance_records/{recordId} {
+      allow get: if isValidId(recordId) && isSignedIn() && (isStaff() || hasPermission('VIEW_MEMBERS') || hasPermission('VIEW_REPORTS'));
+      allow list: if isSignedIn() && existing().clubScope == 'ART_CLUB' && (isBootstrappedAdmin() || hasPermission('VIEW_MEMBERS') || hasPermission('VIEW_REPORTS') || isStaff());
+
+      allow create: if isValidId(recordId) &&
+                       isSignedIn() &&
+                       isValidAttendanceRecord(incoming()) &&
+                       incoming().recordedByUid == request.auth.uid &&
+                       (isStaff() || hasPermission('ADD_MEMBERS') || hasPermission('EDIT_MEMBERS'));
+
+      allow update: if isValidId(recordId) &&
+                       isSignedIn() &&
+                       isValidAttendanceRecord(incoming()) &&
+                       incoming().memberId == existing().memberId &&
+                       incoming().attendanceDate == existing().attendanceDate &&
+                       incoming().createdAt == existing().createdAt &&
+                       (isStaff() || hasPermission('EDIT_MEMBERS')) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'attendanceTime', 'notes', 'recordedByUid', 'recordedByName', 'updatedAt']);
+
+      allow delete: if isValidId(recordId) && isSignedIn() && (isManagerOrAdmin() || hasPermission('DELETE_MEMBERS'));
+    }
+
     // Immutable Activity & Audit Logs
     match /activity_logs/{logId} {
       allow get: if isValidId(logId) && isSignedIn() && (hasPermission('ACCESS_LOGS') || isStaff());
@@ -1034,7 +1085,7 @@ service cloud.firestore {
                          incoming().diff(existing()).affectedKeys().hasOnly(['interestedUids', 'favoriteUids', 'registeredCount', 'updatedAt'])
                        );
 
-      allow delete: if isValidId(eventId) && isSignedIn() && isManagerOrAdmin();
+      allow delete: if isValidId(eventId) && isSignedIn() && (isManagerOrAdmin() || (isStaff() && existing().publisherUid == request.auth.uid));
 
       match /registrations/{regId} {
         allow get: if isValidId(eventId) && isValidId(regId) && isSignedIn();
@@ -1101,7 +1152,7 @@ service cloud.firestore {
                          incoming().diff(existing()).affectedKeys().hasOnly(['readByUids', 'updatedAt'])
                        );
 
-      allow delete: if isValidId(announcementId) && isSignedIn() && isManagerOrAdmin();
+      allow delete: if isValidId(announcementId) && isSignedIn() && (isManagerOrAdmin() || (isStaff() && existing().publisherUid == request.auth.uid));
     }
 
     // Content Reports

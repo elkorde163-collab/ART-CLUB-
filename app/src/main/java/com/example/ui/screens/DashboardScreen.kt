@@ -24,17 +24,24 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.HowToReg
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SupervisorAccount
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -49,12 +56,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
@@ -70,45 +76,61 @@ import com.example.ui.components.MemberAvatar
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
 import com.example.ui.navigation.AppRoute
-import com.example.ui.theme.ChampagneGold
-import com.example.ui.theme.DarkViolet
-import com.example.ui.theme.MetallicGold
-import com.example.ui.theme.MutedLilac
 import com.example.ui.theme.ObsidianBlack
+import com.example.ui.theme.PearlCard
 import com.example.ui.theme.RoyalPurple
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusCrimson
 import com.example.ui.theme.StatusEmerald
-import com.example.ui.theme.WarmIvory
+import com.example.ui.theme.luxury
 import com.example.viewmodel.ArtClubViewModel
+import com.example.viewmodel.CommunityViewModel
 import com.example.viewmodel.UiState
 
 @Composable
 fun DashboardScreen(
     viewModel: ArtClubViewModel,
+    communityViewModel: CommunityViewModel,
     onNavigate: (AppRoute) -> Unit,
-    onToggleLanguage: () -> Unit
+    onToggleLanguage: () -> Unit,
+    onToggleTheme: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val accountState by viewModel.currentAccount.collectAsStateWithLifecycle()
     val metrics by viewModel.dashboardMetrics.collectAsStateWithLifecycle()
     val members by viewModel.members.collectAsStateWithLifecycle()
     val logs by viewModel.activityLogs.collectAsStateWithLifecycle()
     val notifications by viewModel.notifications.collectAsStateWithLifecycle()
     val clubSettings by viewModel.clubSettings.collectAsStateWithLifecycle()
+    val announcements by communityViewModel.announcements.collectAsStateWithLifecycle()
+    val events by communityViewModel.events.collectAsStateWithLifecycle()
 
     val account = (accountState as? UiState.Success)?.data ?: UserAccount(uid = viewModel.currentUserId)
     val unreadCount = notifications.count { !it.readByUids.contains(viewModel.currentUserId) }
     var chartTab by remember { mutableIntStateOf(0) }
+    val isStaff = account.clubRole().isStaff()
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = {
             ArtClubTopBar(
                 title = clubSettings.clubName.ifBlank { strings.brandName },
                 unreadNotifications = unreadCount,
                 onNotificationsClick = { onNavigate(AppRoute.Notifications) },
-                onLanguageToggle = onToggleLanguage
+                onLanguageToggle = onToggleLanguage,
+                actions = {
+                    IconButton(
+                        onClick = onToggleTheme,
+                        modifier = Modifier.testTag("dashboard_theme_toggle")
+                    ) {
+                        Icon(
+                            imageVector = if (lux.isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
+                            contentDescription = strings.themeModeLabel,
+                            tint = lux.goldAccent
+                        )
+                    }
+                }
             )
         }
     ) { innerPadding ->
@@ -120,20 +142,20 @@ fun DashboardScreen(
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Hero Club Banner + Active User Role Pill
+            // Welcome & User Profile Summary Banner
             item {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(22.dp))
-                        .background(DarkViolet)
+                        .background(lux.surface)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_community_cover),
                         contentDescription = null,
                         modifier = Modifier
                             .matchParentSize()
-                            .alpha(0.32f),
+                            .alpha(if (lux.isDark) 0.32f else 0.18f),
                         contentScale = ContentScale.Crop
                     )
                     Box(
@@ -141,7 +163,11 @@ fun DashboardScreen(
                             .matchParentSize()
                             .background(
                                 Brush.horizontalGradient(
-                                    listOf(ObsidianBlack.copy(alpha = 0.85f), RoyalPurple.copy(alpha = 0.45f))
+                                    if (lux.isDark) {
+                                        listOf(ObsidianBlack.copy(alpha = 0.85f), RoyalPurple.copy(alpha = 0.45f))
+                                    } else {
+                                        listOf(lux.cardHighlightStart.copy(alpha = 0.92f), lux.cardHighlightEnd.copy(alpha = 0.72f))
+                                    }
                                 )
                             )
                     )
@@ -156,20 +182,21 @@ fun DashboardScreen(
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
+                                text = strings.welcomeBack,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = lux.goldAccent
+                            )
+                            Text(
                                 text = account.displayName.ifBlank { account.email },
                                 style = MaterialTheme.typography.titleLarge,
-                                color = ChampagneGold
+                                color = lux.headlineGold
                             )
                             Text(
-                                text = account.clubRole().title(strings.isArabic),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MetallicGold
-                            )
-                            Text(
-                                text = clubSettings.slogan,
+                                text = "${account.clubRole().title(strings.isArabic)} • ${clubSettings.slogan}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MutedLilac,
-                                maxLines = 1
+                                color = lux.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -188,6 +215,11 @@ fun DashboardScreen(
                     if (account.hasPermission(ClubPermission.ADD_MEMBERS)) {
                         QuickActionPill(strings.addMember, Icons.Default.PersonAdd) {
                             onNavigate(AppRoute.AddMember)
+                        }
+                    }
+                    if (isStaff || account.hasPermission(ClubPermission.VIEW_MEMBERS)) {
+                        QuickActionPill(strings.dailyCheckIn, Icons.Default.FactCheck) {
+                            onNavigate(AppRoute.AttendanceManagement)
                         }
                     }
                     QuickActionPill(strings.membershipApplications, Icons.Default.HowToReg) {
@@ -218,14 +250,14 @@ fun DashboardScreen(
                             title = strings.totalMembers,
                             value = metrics.totalMembers.toString(),
                             icon = Icons.Default.Group,
-                            accent = MetallicGold,
+                            accent = lux.goldAccent,
                             modifier = Modifier.weight(1f)
                         ) { onNavigate(AppRoute.MembersList) }
                         KpiStatTile(
                             title = strings.registeredToday,
                             value = metrics.registeredToday.toString(),
                             icon = Icons.Default.Today,
-                            accent = ChampagneGold,
+                            accent = lux.headlineGold,
                             modifier = Modifier.weight(1f)
                         ) { onNavigate(AppRoute.MembersList) }
                     }
@@ -265,8 +297,86 @@ fun DashboardScreen(
                         title = strings.totalAdmins,
                         value = metrics.totalAdmins.toString(),
                         icon = Icons.Default.AdminPanelSettings,
-                        accent = MetallicGold
+                        accent = lux.goldAccent
                     ) { onNavigate(AppRoute.PermissionsManagement) }
+                }
+            }
+
+            // Latest Announcements Preview
+            item {
+                SectionHeader(
+                    title = strings.latestAnnouncements,
+                    actionLabel = strings.filterAll,
+                    onActionClick = { onNavigate(AppRoute.Announcements) }
+                )
+                if (announcements.isEmpty()) {
+                    EmptyStateCard(icon = Icons.Default.Campaign, message = strings.noData)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        announcements.take(3).forEach { ann ->
+                            LuxuryCard(
+                                highlightGold = ann.pinned,
+                                onClick = { onNavigate(AppRoute.Announcements) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        ann.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = lux.headlineGold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (ann.pinned) {
+                                        Icon(Icons.Default.PushPin, contentDescription = strings.pin, tint = lux.goldAccent, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                                Text(
+                                    ann.content,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = lux.textPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Upcoming Events Preview
+            item {
+                SectionHeader(
+                    title = strings.upcomingEvents,
+                    actionLabel = strings.filterAll,
+                    onActionClick = { onNavigate(AppRoute.EventsFeed) }
+                )
+                if (events.isEmpty()) {
+                    EmptyStateCard(icon = Icons.Default.Event, message = strings.noData)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        events.take(3).forEach { event ->
+                            LuxuryCard(onClick = { onNavigate(AppRoute.EventDetails(event.id)) }) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(event.title, style = MaterialTheme.typography.titleSmall, color = lux.headlineGold)
+                                        Text(
+                                            "${event.eventDate} (${event.startTime}) • ${event.location}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = lux.textSecondary
+                                        )
+                                    }
+                                    StatusPill(event.status)
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -276,19 +386,20 @@ fun DashboardScreen(
                     Text(
                         text = "${strings.membershipGrowth} • ${strings.registrationStats}",
                         style = MaterialTheme.typography.titleMedium,
-                        color = ChampagneGold
+                        color = lux.headlineGold
                     )
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val onGoldFg = if (lux.isDark) ObsidianBlack else PearlCard
                         listOf(strings.daily, strings.monthly, strings.yearly).forEachIndexed { idx, label ->
                             FilterChip(
                                 selected = chartTab == idx,
                                 onClick = { chartTab = idx },
                                 label = { Text(label) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MetallicGold,
-                                    selectedLabelColor = ObsidianBlack,
-                                    labelColor = WarmIvory
+                                    selectedContainerColor = lux.goldAccent,
+                                    selectedLabelColor = onGoldFg,
+                                    labelColor = lux.textPrimary
                                 )
                             )
                         }
@@ -319,11 +430,11 @@ fun DashboardScreen(
                                     MemberAvatar(photoUrl = member.photoUrl, size = 44.dp)
                                     Spacer(Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(member.fullName, style = MaterialTheme.typography.titleSmall, color = WarmIvory)
+                                        Text(member.fullName, style = MaterialTheme.typography.titleSmall, color = lux.textPrimary)
                                         Text(
                                             "${member.membershipNumber} • ${member.departmentName.ifBlank { member.membershipType }}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MetallicGold
+                                            color = lux.goldAccent
                                         )
                                     }
                                     StatusPill(member.status)
@@ -356,12 +467,12 @@ fun DashboardScreen(
                                         Text(
                                             "${log.actionType} • ${log.targetName}",
                                             style = MaterialTheme.typography.titleSmall,
-                                            color = WarmIvory
+                                            color = lux.textPrimary
                                         )
                                         Text(
                                             "${log.actorName} (${log.dateText} ${log.timeText})",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MutedLilac
+                                            color = lux.textSecondary
                                         )
                                     }
                                     StatusPill(log.operationResult)
@@ -381,20 +492,21 @@ private fun QuickActionPill(
     icon: ImageVector,
     onClick: () -> Unit
 ) {
+    val lux = MaterialTheme.luxury
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = DarkViolet,
-        border = BorderStroke(1.dp, MetallicGold.copy(alpha = 0.6f)),
+        color = lux.surface,
+        border = BorderStroke(1.dp, lux.goldAccent.copy(alpha = 0.6f)),
         modifier = Modifier.testTag("quick_action_${label.take(16)}")
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = label, tint = MetallicGold, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = label, tint = lux.goldAccent, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium, color = ChampagneGold)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = lux.headlineGold)
         }
     }
 }

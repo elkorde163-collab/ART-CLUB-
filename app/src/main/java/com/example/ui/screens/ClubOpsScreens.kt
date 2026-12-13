@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -34,6 +35,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -49,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -65,15 +68,12 @@ import com.example.ui.components.LuxuryCard
 import com.example.ui.components.LuxuryGrowthChart
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
-import com.example.ui.theme.ChampagneGold
-import com.example.ui.theme.DarkViolet
-import com.example.ui.theme.MetallicGold
-import com.example.ui.theme.MutedLilac
 import com.example.ui.theme.ObsidianBlack
+import com.example.ui.theme.PearlCard
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusCrimson
 import com.example.ui.theme.StatusEmerald
-import com.example.ui.theme.WarmIvory
+import com.example.ui.theme.luxury
 import com.example.util.ExportHelper
 import com.example.viewmodel.ArtClubViewModel
 
@@ -83,6 +83,7 @@ fun ApplicationsScreen(
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val applications by viewModel.applications.collectAsStateWithLifecycle()
     val departments by viewModel.departments.collectAsStateWithLifecycle()
     val canReview = viewModel.hasPerm(ClubPermission.ADD_MEMBERS) || viewModel.hasPerm(ClubPermission.EDIT_MEMBERS)
@@ -94,15 +95,20 @@ fun ApplicationsScreen(
     val filtered = remember(applications, filterStatus) {
         if (filterStatus == "ALL") applications else applications.filter { it.status == filterStatus }
     }
+    val totalCount = applications.size
+    val approvedCount = applications.count { it.status == "APPROVED" }
+    val pendingCount = applications.count { it.status in listOf("NEW", "UNDER_REVIEW", "NEEDS_INFO") }
+    val acceptancePct = if (totalCount > 0) (approvedCount * 100) / totalCount else 0
+    val reviewedRatio = if (totalCount > 0) (totalCount - pendingCount).toFloat() / totalCount.toFloat() else 0f
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = { ArtClubTopBar(title = strings.membershipApplications, canNavigateBack = true, onBack = onBack) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showSubmitDialog = true },
-                containerColor = MetallicGold,
-                contentColor = ObsidianBlack,
+                containerColor = lux.goldAccent,
+                contentColor = if (lux.isDark) ObsidianBlack else PearlCard,
                 modifier = Modifier.testTag("fab_submit_application")
             ) {
                 Icon(Icons.Default.Add, contentDescription = strings.submitApplication)
@@ -114,7 +120,50 @@ fun ApplicationsScreen(
             contentPadding = PaddingValues(bottom = 84.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // Recruitment Statistics & Progress
             item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    KpiStatTile(
+                        title = strings.totalApplications,
+                        value = totalCount.toString(),
+                        icon = Icons.Default.HowToReg,
+                        accent = lux.goldAccent,
+                        modifier = Modifier.weight(1f)
+                    )
+                    KpiStatTile(
+                        title = strings.acceptanceRate,
+                        value = "$acceptancePct%",
+                        icon = Icons.Default.CheckCircle,
+                        accent = StatusEmerald,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                LuxuryCard(highlightGold = true) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(strings.recruitmentStats, style = MaterialTheme.typography.titleSmall, color = lux.headlineGold)
+                        Text(
+                            "${totalCount - pendingCount}/$totalCount",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = lux.goldAccent
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { reviewedRatio },
+                        color = lux.goldAccent,
+                        trackColor = lux.borderHairline,
+                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp))
+                    )
+                }
+            }
+
+            item {
+                val onChipFg = if (lux.isDark) ObsidianBlack else PearlCard
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -132,8 +181,8 @@ fun ApplicationsScreen(
                             onClick = { filterStatus = key },
                             label = { Text(label) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MetallicGold,
-                                selectedLabelColor = ObsidianBlack
+                                selectedContainerColor = lux.goldAccent,
+                                selectedLabelColor = onChipFg
                             )
                         )
                     }
@@ -150,11 +199,11 @@ fun ApplicationsScreen(
                     ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(app.applicantName, style = MaterialTheme.typography.titleMedium, color = WarmIvory)
-                                Text("@${app.username} • ${app.phone}", style = MaterialTheme.typography.bodySmall, color = MutedLilac)
-                                Text("${app.applicationDate} ${app.applicationTime} • ${app.departmentName.ifBlank { app.membershipType }}", style = MaterialTheme.typography.labelSmall, color = ChampagneGold)
+                                Text(app.applicantName, style = MaterialTheme.typography.titleMedium, color = lux.textPrimary)
+                                Text("@${app.username} • ${app.phone}", style = MaterialTheme.typography.bodySmall, color = lux.textSecondary)
+                                Text("${app.applicationDate} ${app.applicationTime} • ${app.departmentName.ifBlank { app.membershipType }}", style = MaterialTheme.typography.labelSmall, color = lux.headlineGold)
                                 if (app.generatedMembershipNumber.isNotBlank()) {
-                                    Text("ID: ${app.generatedMembershipNumber}", style = MaterialTheme.typography.labelLarge, color = MetallicGold)
+                                    Text("ID: ${app.generatedMembershipNumber}", style = MaterialTheme.typography.labelLarge, color = lux.goldAccent)
                                 }
                             }
                             StatusPill(app.status)
@@ -202,7 +251,7 @@ fun ApplicationsScreen(
                         )
                     }
                     showSubmitDialog = false
-                }) { Text(strings.save, color = MetallicGold) }
+                }) { Text(strings.save, color = lux.goldAccent) }
             },
             dismissButton = { TextButton(onClick = { showSubmitDialog = false }) { Text(strings.cancel) } }
         )
@@ -235,7 +284,7 @@ fun ApplicationsScreen(
                                 viewModel.managementRepo.reviewApplication(viewModel.actorOrDefault(), app, "NEEDS_INFO", reviewNotes)
                             }
                             reviewing = null
-                        }, modifier = Modifier.fillMaxWidth()) { Text(strings.needsInfo, color = ChampagneGold) }
+                        }, modifier = Modifier.fillMaxWidth()) { Text(strings.needsInfo, color = lux.headlineGold) }
                         OutlinedButton(onClick = {
                             viewModel.runAction("✔") {
                                 viewModel.managementRepo.reviewApplication(viewModel.actorOrDefault(), app, "REJECTED", reviewNotes)
@@ -257,20 +306,21 @@ fun DepartmentsScreen(
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val departments by viewModel.departments.collectAsStateWithLifecycle()
     val canManage = viewModel.hasPerm(ClubPermission.MANAGE_DEPARTMENTS)
     var editingDept by remember { mutableStateOf<Department?>(null) }
     var showCreate by remember { mutableStateOf(false) }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = { ArtClubTopBar(title = strings.departmentsAndGroups, canNavigateBack = true, onBack = onBack) },
         floatingActionButton = {
             if (canManage) {
                 FloatingActionButton(
                     onClick = { showCreate = true },
-                    containerColor = MetallicGold,
-                    contentColor = ObsidianBlack,
+                    containerColor = lux.goldAccent,
+                    contentColor = if (lux.isDark) ObsidianBlack else PearlCard,
                     modifier = Modifier.testTag("fab_add_department")
                 ) {
                     Icon(Icons.Default.Add, contentDescription = strings.addDepartment)
@@ -293,9 +343,9 @@ fun DepartmentsScreen(
                     ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(dept.localizedName(strings.isArabic), style = MaterialTheme.typography.titleMedium, color = ChampagneGold)
-                                Text("${dept.kind} • ${dept.headSupervisorName.ifBlank { "-" }}", style = MaterialTheme.typography.bodySmall, color = MutedLilac)
-                                Text("${strings.totalMembers}: ${dept.memberCount}", style = MaterialTheme.typography.labelSmall, color = MetallicGold)
+                                Text(dept.localizedName(strings.isArabic), style = MaterialTheme.typography.titleMedium, color = lux.headlineGold)
+                                Text("${dept.kind} • ${dept.headSupervisorName.ifBlank { "-" }}", style = MaterialTheme.typography.bodySmall, color = lux.textSecondary)
+                                Text("${strings.totalMembers}: ${dept.memberCount}", style = MaterialTheme.typography.labelSmall, color = lux.goldAccent)
                             }
                             StatusPill(if (dept.active) "ACTIVE" else "INACTIVE")
                         }
@@ -319,8 +369,8 @@ fun DepartmentsScreen(
             title = { Text(strings.addDepartment) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = nameAr, onValueChange = { nameAr = it }, label = { Text("الاسم بالعربية") })
-                    OutlinedTextField(value = nameEn, onValueChange = { nameEn = it }, label = { Text("English Name") })
+                    OutlinedTextField(value = nameAr, onValueChange = { nameAr = it }, label = { Text(strings.arabicNameLabel) })
+                    OutlinedTextField(value = nameEn, onValueChange = { nameEn = it }, label = { Text(strings.englishNameLabel) })
                     OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text(strings.notes) })
                     OutlinedTextField(value = head, onValueChange = { head = it }, label = { Text(strings.registeringSupervisor) })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -348,7 +398,7 @@ fun DepartmentsScreen(
                         )
                     }
                     showCreate = false; editingDept = null
-                }) { Text(strings.save, color = MetallicGold) }
+                }) { Text(strings.save, color = lux.goldAccent) }
             },
             dismissButton = { TextButton(onClick = { showCreate = false; editingDept = null }) { Text(strings.cancel) } }
         )
@@ -361,6 +411,7 @@ fun ActivityLogsScreen(
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val logs by viewModel.activityLogs.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
 
@@ -373,7 +424,7 @@ fun ActivityLogsScreen(
     }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = { ArtClubTopBar(title = strings.activityLogs, canNavigateBack = true, onBack = onBack) }
     ) { innerPadding ->
         LazyColumn(
@@ -383,15 +434,15 @@ fun ActivityLogsScreen(
         ) {
             item {
                 Surface(
-                    color = DarkViolet,
-                    border = BorderStroke(1.dp, MetallicGold.copy(alpha = 0.5f)),
+                    color = lux.surface,
+                    border = BorderStroke(1.dp, lux.goldAccent.copy(alpha = 0.5f)),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Security, contentDescription = null, tint = MetallicGold)
+                        Icon(Icons.Default.Security, contentDescription = null, tint = lux.goldAccent)
                         Spacer(Modifier.width(10.dp))
-                        Text(strings.immutableAuditNotice, style = MaterialTheme.typography.bodySmall, color = ChampagneGold)
+                        Text(strings.immutableAuditNotice, style = MaterialTheme.typography.bodySmall, color = lux.headlineGold)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -399,7 +450,7 @@ fun ActivityLogsScreen(
                     value = query,
                     onValueChange = { query = it },
                     label = { Text(strings.search) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MetallicGold) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = lux.goldAccent) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("activity_logs_search")
                 )
@@ -410,14 +461,14 @@ fun ActivityLogsScreen(
                 items(filtered, key = { it.id }) { log ->
                     LuxuryCard {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(log.actionType, color = MetallicGold, style = MaterialTheme.typography.titleSmall)
+                            Text(log.actionType, color = lux.goldAccent, style = MaterialTheme.typography.titleSmall)
                             StatusPill(log.operationResult)
                         }
-                        Text("${log.targetType}: ${log.targetName}", color = WarmIvory, style = MaterialTheme.typography.bodyMedium)
+                        Text("${log.targetType}: ${log.targetName}", color = lux.textPrimary, style = MaterialTheme.typography.bodyMedium)
                         if (log.previousValue.isNotBlank() || log.newValue.isNotBlank()) {
-                            Text("${log.previousValue} → ${log.newValue}", color = ChampagneGold, style = MaterialTheme.typography.bodySmall)
+                            Text("${log.previousValue} → ${log.newValue}", color = lux.headlineGold, style = MaterialTheme.typography.bodySmall)
                         }
-                        Text("${log.actorName} (${log.actorRole}) • ${log.dateText} ${log.timeText}", color = MutedLilac, style = MaterialTheme.typography.labelSmall)
+                        Text("${log.actorName} (${log.actorRole}) • ${log.dateText} ${log.timeText}", color = lux.textSecondary, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -431,6 +482,7 @@ fun ReportsAnalyticsScreen(
     onBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lux = MaterialTheme.luxury
     val context = LocalContext.current
     val members by viewModel.members.collectAsStateWithLifecycle()
     val supervisors by viewModel.supervisors.collectAsStateWithLifecycle()
@@ -450,7 +502,7 @@ fun ReportsAnalyticsScreen(
     }
 
     Scaffold(
-        containerColor = ObsidianBlack,
+        containerColor = lux.background,
         topBar = {
             ArtClubTopBar(
                 title = strings.reportsAnalytics,
@@ -462,21 +514,21 @@ fun ReportsAnalyticsScreen(
                             ExportHelper.exportMembersCsvExcel(context, rangeMembers)
                                 .onSuccess { ExportHelper.shareFile(context, it, "text/csv", strings.exportExcel) }
                         }, modifier = Modifier.testTag("reports_export_excel")) {
-                            Icon(Icons.Default.TableChart, contentDescription = strings.exportExcel, tint = MetallicGold)
+                            Icon(Icons.Default.TableChart, contentDescription = strings.exportExcel, tint = lux.goldAccent)
                         }
                         IconButton(onClick = {
                             val rows = rangeMembers.map { listOf(it.membershipNumber, it.fullName, it.membershipType, it.departmentName, it.status, it.registrationDate) }
                             ExportHelper.exportReportPdf(context, strings.reportsAnalytics, "Total: ${rangeMembers.size} | Active: ${metrics.activeMembers}", rows)
                                 .onSuccess { ExportHelper.shareFile(context, it, "application/pdf", strings.exportPdf) }
                         }, modifier = Modifier.testTag("reports_export_pdf")) {
-                            Icon(Icons.Default.PictureAsPdf, contentDescription = strings.exportPdf, tint = ChampagneGold)
+                            Icon(Icons.Default.PictureAsPdf, contentDescription = strings.exportPdf, tint = lux.headlineGold)
                         }
                         IconButton(onClick = {
                             val rows = rangeMembers.map { listOf(it.membershipNumber, it.fullName, it.membershipType, it.departmentName, it.status, it.registrationDate) }
                             ExportHelper.exportReportPdf(context, strings.reportsAnalytics, "ART CLUB Executive Report", rows)
                                 .onSuccess { ExportHelper.printPdfFile(context, it, "ART_CLUB_Report") }
                         }, modifier = Modifier.testTag("reports_print_button")) {
-                            Icon(Icons.Default.Print, contentDescription = strings.printCard, tint = MetallicGold)
+                            Icon(Icons.Default.Print, contentDescription = strings.printCard, tint = lux.goldAccent)
                         }
                     }
                 }
@@ -490,24 +542,24 @@ fun ReportsAnalyticsScreen(
         ) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = fromDate, onValueChange = { fromDate = it }, label = { Text("From (YYYY-MM-DD)") }, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = toDate, onValueChange = { toDate = it }, label = { Text("To (YYYY-MM-DD)") }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = fromDate, onValueChange = { fromDate = it }, label = { Text(strings.fromDateLabel) }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = toDate, onValueChange = { toDate = it }, label = { Text(strings.toDateLabel) }, modifier = Modifier.weight(1f))
                 }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KpiStatTile(strings.totalMembers, rangeMembers.size.toString(), Icons.Default.Assessment, MetallicGold, Modifier.weight(1f))
+                    KpiStatTile(strings.totalMembers, rangeMembers.size.toString(), Icons.Default.Assessment, lux.goldAccent, Modifier.weight(1f))
                     KpiStatTile(strings.activeMembers, rangeMembers.count { it.status == "ACTIVE" }.toString(), Icons.Default.Assessment, StatusEmerald, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     KpiStatTile(strings.suspendedMembers, rangeMembers.count { it.status == "SUSPENDED" }.toString(), Icons.Default.Assessment, StatusCrimson, Modifier.weight(1f))
-                    KpiStatTile(strings.registeredToday, metrics.registeredToday.toString(), Icons.Default.Assessment, ChampagneGold, Modifier.weight(1f))
+                    KpiStatTile(strings.registeredToday, metrics.registeredToday.toString(), Icons.Default.Assessment, lux.headlineGold, Modifier.weight(1f))
                 }
             }
             item {
                 LuxuryCard(highlightGold = true) {
-                    Text(strings.membershipGrowth, style = MaterialTheme.typography.titleMedium, color = ChampagneGold)
+                    Text(strings.membershipGrowth, style = MaterialTheme.typography.titleMedium, color = lux.headlineGold)
                     LuxuryGrowthChart(data = metrics.monthlyRegistrations)
                 }
             }
@@ -516,10 +568,10 @@ fun ReportsAnalyticsScreen(
                 LuxuryCard {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
-                            Text(sup.fullName, color = WarmIvory, style = MaterialTheme.typography.titleSmall)
-                            Text(sup.departmentName, color = MutedLilac, style = MaterialTheme.typography.bodySmall)
+                            Text(sup.fullName, color = lux.textPrimary, style = MaterialTheme.typography.titleSmall)
+                            Text(sup.departmentName, color = lux.textSecondary, style = MaterialTheme.typography.bodySmall)
                         }
-                        Text("${sup.registeredMembersCount}", color = MetallicGold, style = MaterialTheme.typography.titleMedium)
+                        Text("${sup.registeredMembersCount}", color = lux.goldAccent, style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
@@ -528,8 +580,8 @@ fun ReportsAnalyticsScreen(
                 val count = members.count { it.departmentId == dept.id }.coerceAtLeast(dept.memberCount.toInt())
                 LuxuryCard {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(dept.localizedName(strings.isArabic), color = WarmIvory)
-                        Text("$count", color = ChampagneGold)
+                        Text(dept.localizedName(strings.isArabic), color = lux.textPrimary)
+                        Text("$count", color = lux.headlineGold)
                     }
                 }
             }

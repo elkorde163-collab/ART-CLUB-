@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AuthRepository
 import com.example.data.ClubManagementRepository
 import com.example.model.ActivityLog
+import com.example.model.AttendanceRecord
 import com.example.model.BackupRecord
 import com.example.model.ClubNotification
 import com.example.model.ClubPermission
@@ -124,6 +125,7 @@ class ArtClubViewModel(
     val notifications: StateFlow<List<ClubNotification>> = safeListStream(emptyList()) { managementRepo.observeNotifications(currentUserId) }
     val backups: StateFlow<List<BackupRecord>> = safeListStream(emptyList()) { managementRepo.observeBackups() }
     val clubSettings: StateFlow<ClubSettings> = safeListStream(ClubSettings()) { managementRepo.observeClubSettings() }
+    val attendanceRecords: StateFlow<List<AttendanceRecord>> = safeListStream(emptyList()) { managementRepo.observeAttendanceRecords() }
 
     val dashboardMetrics: StateFlow<DashboardMetrics> = combine(
         members,

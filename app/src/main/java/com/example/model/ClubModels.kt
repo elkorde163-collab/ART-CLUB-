@@ -442,3 +442,23 @@ data class ClubSettings(
     val updatedByUid: String = "",
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
+
+@Keep
+@IgnoreExtraProperties
+data class AttendanceRecord(
+    @DocumentId val id: String = "",
+    val clubScope: String = "ART_CLUB",
+    val memberId: String = "",
+    val membershipNumber: String = "",
+    val memberName: String = "",
+    val departmentName: String = "",
+    val attendanceDate: String = "",
+    val attendanceTime: String = "",
+    val status: String = "PRESENT",
+    val notes: String = "",
+    val recordedByUid: String = "",
+    val recordedByName: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
