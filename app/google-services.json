@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "785081623403",
+    "project_id": "nadi-el-fan-56e81",
+    "storage_bucket": "nadi-el-fan-56e81.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:785081623403:android:0ef10fdbbb7a860cc0222e",
+        "android_client_info": {
+          "package_name": "com.kordy.artclub"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "785081623403-v2d40b1jtdkadq7a8al3f1aoidk2o0a3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.kordy.artclub",
+            "certificate_hash": "b654fcbdfa92e43c8cd2a4175c3efa500275dde6"
+          }
+        },
+        {
+          "client_id": "785081623403-iujov5v3n92tcute8tu13v1aahkjns0f.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAW8vDviJ17X_z04Tbc_UNVjarY7RF0Wz4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "785081623403-iujov5v3n92tcute8tu13v1aahkjns0f.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
