@@ -42,9 +42,8 @@ jobs:
 
           if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
             echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > debug.keystore
-          elif [ -f debug.keystore.base64 ]; then
-            base64 --decode debug.keystore.base64 > debug.keystore
-          elif [ ! -f debug.keystore ]; then
+            echo "Using saved signing certificate."
+          else
             keytool -genkeypair \
               -v \
               -keystore debug.keystore \
@@ -55,14 +54,15 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+
+            echo "A new signing certificate was generated."
+            base64 -w 0 debug.keystore > debug-keystore-base64.txt
           fi
 
           if [ ! -s debug.keystore ]; then
             echo "::error::Debug keystore is missing or empty."
             exit 1
           fi
-
-          echo "Debug signing key prepared."
 
           echo "=================================="
           echo "ANDROID SIGNING CERTIFICATE"
@@ -75,6 +75,14 @@ jobs:
             | grep -E "SHA1:|SHA256:"
 
           echo "=================================="
+
+      - name: Upload signing key backup
+        if: ${{ hashFiles('debug-keystore-base64.txt') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEBUG-KEYSTORE-BACKUP
+          path: debug-keystore-base64.txt
+          retention-days: 7
 
       - name: Validate Firebase configuration
         run: |
@@ -100,8 +108,8 @@ jobs:
           project = config.get("project_info") or {}
           clients = config.get("client") or []
 
-          if not project.get("project_id"):
-              print("::error::Missing Firebase project ID")
+          if project.get("project_id") != "nadi-el-fan-56e81":
+              print("::error::Incorrect Firebase project ID")
               sys.exit(1)
 
           matching = []
