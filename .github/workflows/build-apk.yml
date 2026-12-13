@@ -1,3 +1,4 @@
+
 name: Build ART CLUB APK
 
 on:
@@ -28,9 +29,12 @@ jobs:
       - name: Accept Android SDK licenses
         run: |
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+
           if [ -n "$SDK_DIR" ] && [ -d "$SDK_DIR" ]; then
             mkdir -p "$SDK_DIR/licenses"
+
             printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" > "$SDK_DIR/licenses/android-sdk-license"
+
             if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
               yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
             fi
@@ -41,12 +45,15 @@ jobs:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           set -e
+
           if [ -s debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
-            echo "Restored debug.keystore from repository debug.keystore.base64."
+            echo "Restored debug.keystore from repository backup."
+
           elif [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
             echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
-            echo "Restored debug.keystore from DEBUG_KEYSTORE_BASE64 secret."
+            echo "Restored debug.keystore from GitHub Secret."
+
           else
             keytool -genkeypair \
               -v \
@@ -58,6 +65,7 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+
             echo "Generated fallback debug.keystore."
           fi
 
@@ -65,6 +73,8 @@ jobs:
             echo "::error::Debug keystore is missing or empty."
             exit 1
           fi
+
+          echo "ANDROID SIGNING CERTIFICATE"
 
           keytool -list -v \
             -keystore debug.keystore \
@@ -79,84 +89,176 @@ jobs:
           FIREBASE_CONFIG_JSON: ${{ secrets.FIREBASE_CONFIG_JSON }}
         run: |
           python3 - <<'PY'
-          import base64, json, os, sys
+          import base64
+          import json
+          import os
+          import sys
 
           target = "app/google-services.json"
-          package = "com.aistudio.artclub.vqmrxz"
+          package = "com.kordy.artclub"
+          expected_project = "nadi-el-fan-56e81"
 
-          def try_parse_json(raw: str):
+          def try_parse_json(raw):
               cleaned = raw.lstrip("\ufeff").strip()
+
               if not cleaned:
                   return None, "empty"
+
               try:
                   return json.loads(cleaned), None
               except Exception:
                   pass
+
               try:
-                  decoded = base64.b64decode(cleaned, validate=False).decode("utf-8-sig").strip()
+                  decoded = base64.b64decode(
+                      cleaned,
+                      validate=False
+                  ).decode("utf-8-sig").strip()
+
                   if decoded:
                       return json.loads(decoded), None
+
               except Exception:
                   pass
-              return None, f"not valid JSON (length={len(cleaned)}, starts_with={cleaned[:1]!r})"
+
+              return None, "invalid JSON or Base64"
 
           def validate_config(config):
               if not isinstance(config, dict):
                   return False, "root is not a JSON object"
+
               project = config.get("project_info") or {}
-              if not project.get("project_id"):
-                  return False, "missing project_info.project_id"
+
+              if project.get("project_id") != expected_project:
+                  return False, "incorrect Firebase project ID"
+
               clients = config.get("client") or []
+
               matching = [
                   c for c in clients
-                  if ((c.get("client_info") or {}).get("android_client_info") or {}).get("package_name") == package
+                  if (
+                      ((c.get("client_info") or {})
+                       .get("android_client_info") or {})
+                      .get("package_name") == package
+                  )
               ]
+
               if not matching:
-                  return False, f"package_name mismatch (expected {package})"
-              for c in matching:
-                  oauth = c.get("oauth_client") or []
-                  other = ((c.get("services") or {}).get("appinvite_service") or {}).get("other_platform_oauth_client") or []
-                  has_android = any(str(x.get("client_type")) == "1" and x.get("client_id") for x in oauth)
-                  has_web = any(str(x.get("client_type")) == "3" and x.get("client_id") for x in oauth + other)
+                  return False, f"package mismatch: expected {package}"
+
+              for client in matching:
+                  oauth = client.get("oauth_client") or []
+
+                  other = (
+                      ((client.get("services") or {})
+                       .get("appinvite_service") or {})
+                      .get("other_platform_oauth_client") or []
+                  )
+
+                  has_android = any(
+                      str(x.get("client_type")) == "1"
+                      and x.get("client_id")
+                      for x in oauth
+                  )
+
+                  has_web = any(
+                      str(x.get("client_type")) == "3"
+                      and x.get("client_id")
+                      for x in oauth + other
+                  )
+
                   if has_android and has_web:
                       return True, project["project_id"]
-              return False, "missing Android OAuth (client_type 1) or Web OAuth (client_type 3)"
+
+              return False, "missing Android or Web OAuth client"
 
           if os.path.isfile(target) and os.path.getsize(target) > 0:
-              with open(target, "r", encoding="utf-8-sig") as f:
-                  cfg = json.load(f)
-              ok, info = validate_config(cfg)
+              try:
+                  with open(target, "r", encoding="utf-8-sig") as f:
+                      config = json.load(f)
+              except Exception as error:
+                  sys.exit(
+                      f"::error::Invalid repository Firebase JSON: {error}"
+                  )
+
+              ok, info = validate_config(config)
+
               if not ok:
-                  sys.exit(f"::error::Invalid repository {target}: {info}")
-              print(f"Using repository {target} (Project: {info}, Package: {package}).")
+                  sys.exit(
+                      f"::error::Invalid repository {target}: {info}"
+                  )
+
+              print("Firebase repository configuration accepted.")
+              print("Project:", info)
+              print("Package:", package)
               sys.exit(0)
 
           candidates = [
-              ("GOOGLE_SERVICES_JSON", os.environ.get("GOOGLE_SERVICES_JSON", "")),
-              ("FIREBASE_CONFIG_JSON", os.environ.get("FIREBASE_CONFIG_JSON", "")),
-              ("GOOGLE_SERVICES_JSON_BASE64", os.environ.get("GOOGLE_SERVICES_JSON_BASE64", "")),
+              (
+                  "GOOGLE_SERVICES_JSON",
+                  os.environ.get("GOOGLE_SERVICES_JSON", "")
+              ),
+              (
+                  "FIREBASE_CONFIG_JSON",
+                  os.environ.get("FIREBASE_CONFIG_JSON", "")
+              ),
+              (
+                  "GOOGLE_SERVICES_JSON_BASE64",
+                  os.environ.get("GOOGLE_SERVICES_JSON_BASE64", "")
+              )
           ]
 
-          diag = []
+          diagnostics = []
+
           for name, raw in candidates:
               if not raw.strip():
-                  diag.append(f"{name}: empty/unset")
+                  diagnostics.append(f"{name}: empty or unset")
                   continue
-              parsed, err = try_parse_json(raw)
-              if err:
-                  diag.append(f"{name}: {err}")
+
+              config, error = try_parse_json(raw)
+
+              if error:
+                  diagnostics.append(f"{name}: {error}")
                   continue
-              ok, info = validate_config(parsed)
+
+              ok, info = validate_config(config)
+
               if ok:
                   os.makedirs("app", exist_ok=True)
-                  with open(target, "w", encoding="utf-8") as f:
-                      json.dump(parsed, f, indent=2)
-                  print(f"Restored valid {target} from {name} (Project: {info}, Package: {package}).")
-                  sys.exit(0)
-              diag.append(f"{name}: {info}")
 
-          sys.exit("::error::Invalid or missing Firebase config (" + "; ".join(diag) + "). Add app/google-services.json content into GitHub Secret GOOGLE_SERVICES_JSON or FIREBASE_CONFIG_JSON.")
+                  with open(target, "w", encoding="utf-8") as f:
+                      json.dump(config, f, indent=2)
+
+                  print("Firebase configuration restored.")
+                  print("Source:", name)
+                  print("Project:", info)
+                  print("Package:", package)
+
+                  sys.exit(0)
+
+              diagnostics.append(f"{name}: {info}")
+
+          sys.exit(
+              "::error::Firebase configuration failed: "
+              + "; ".join(diagnostics)
+          )
           PY
+
+      - name: Check Android package configuration
+        run: |
+          echo "Checking application configuration..."
+
+          if ! grep -q 'namespace = "com.kordy.artclub"' app/build.gradle.kts; then
+            echo "::error::Android namespace must be com.kordy.artclub"
+            exit 1
+          fi
+
+          if ! grep -q 'applicationId = "com.kordy.artclub"' app/build.gradle.kts; then
+            echo "::error::Android applicationId must be com.kordy.artclub"
+            exit 1
+          fi
+
+          echo "Android package configuration accepted."
 
       - name: Grant Gradle execution permission
         run: chmod +x ./gradlew
@@ -164,12 +266,40 @@ jobs:
       - name: Build Debug APK
         run: |
           set -o pipefail
-          ./gradlew --no-daemon :app:assembleDebug --stacktrace 2>&1 | tee build-log.txt
-          grep -q 'default_web_client_id' app/build/generated/res/processDebugGoogleServices/values/values.xml || {
-            echo "::error::default_web_client_id was not generated by processDebugGoogleServices!"
+
+          ./gradlew --no-daemon :app:assembleDebug \
+            --stacktrace \
+            2>&1 | tee build-log.txt
+
+      - name: Verify Google Sign-In configuration
+        run: |
+          set -e
+
+          GENERATED_DIR="app/build/generated"
+
+          if ! grep -Rqs "default_web_client_id" "$GENERATED_DIR"; then
+            echo "::error::default_web_client_id was not generated."
+            echo "Generated Google Services files:"
+            find "$GENERATED_DIR" -type f -name "*.xml" -print
             exit 1
-          }
-          cp app/build/outputs/apk/debug/app-debug.apk ART-CLUB.apk
+          fi
+
+          echo "Google Sign-In configuration generated successfully."
+
+      - name: Prepare APK
+        run: |
+          set -e
+
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -s "$APK" ]; then
+            echo "::error::APK file was not generated."
+            exit 1
+          fi
+
+          cp "$APK" ART-CLUB.apk
+
+          echo "APK successfully prepared."
 
       - name: Upload Build Error Log
         if: failure()
