@@ -1,19 +1,8 @@
-
-name: Build NADI EL FAN APK
+name: Build ART CLUB APK
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
-    paths:
-      - "app/**"
-      - "gradle/**"
-      - ".github/workflows/build-apk.yml"
-      - "build.gradle.kts"
-      - "settings.gradle.kts"
-      - "gradlew"
-      - "gradle.properties"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -32,17 +21,32 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "$SDK_DIR" ] && [ -d "$SDK_DIR" ]; then
+            mkdir -p "$SDK_DIR/licenses"
+            printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" > "$SDK_DIR/licenses/android-sdk-license"
+            if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+              yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+            fi
+          fi
 
       - name: Prepare Android debug signing key
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           set -e
-
-          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-            echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > debug.keystore
-            echo "Using saved signing certificate."
+          if [ -s debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+            echo "Restored debug.keystore from repository debug.keystore.base64."
+          elif [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
+            echo "Restored debug.keystore from DEBUG_KEYSTORE_BASE64 secret."
           else
             keytool -genkeypair \
               -v \
@@ -54,9 +58,7 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
-
-            echo "A new signing certificate was generated."
-            base64 -w 0 debug.keystore > debug-keystore-base64.txt
+            echo "Generated fallback debug.keystore."
           fi
 
           if [ ! -s debug.keystore ]; then
@@ -64,98 +66,96 @@ jobs:
             exit 1
           fi
 
-          echo "=================================="
-          echo "ANDROID SIGNING CERTIFICATE"
-          echo "=================================="
-
           keytool -list -v \
             -keystore debug.keystore \
             -storepass android \
             -alias androiddebugkey \
             | grep -E "SHA1:|SHA256:"
 
-          echo "=================================="
-
-      - name: Upload signing key backup
-        if: ${{ hashFiles('debug-keystore-base64.txt') != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: DEBUG-KEYSTORE-BACKUP
-          path: debug-keystore-base64.txt
-          retention-days: 7
-
-      - name: Validate Firebase configuration
+      - name: Restore & Validate Firebase configuration
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          FIREBASE_CONFIG_JSON: ${{ secrets.FIREBASE_CONFIG_JSON }}
         run: |
           python3 - <<'PY'
-          import json
-          import os
-          import sys
+          import base64, json, os, sys
 
-          path = "app/google-services.json"
-          package = "com.kordy.artclub"
+          target = "app/google-services.json"
+          package = "com.aistudio.artclub.vqmrxz"
 
-          if not os.path.isfile(path):
-              print("::error::Missing app/google-services.json")
-              sys.exit(1)
+          def try_parse_json(raw: str):
+              cleaned = raw.lstrip("\ufeff").strip()
+              if not cleaned:
+                  return None, "empty"
+              try:
+                  return json.loads(cleaned), None
+              except Exception:
+                  pass
+              try:
+                  decoded = base64.b64decode(cleaned, validate=False).decode("utf-8-sig").strip()
+                  if decoded:
+                      return json.loads(decoded), None
+              except Exception:
+                  pass
+              return None, f"not valid JSON (length={len(cleaned)}, starts_with={cleaned[:1]!r})"
 
-          try:
-              with open(path, encoding="utf-8-sig") as f:
-                  config = json.load(f)
-          except Exception as e:
-              print("::error::Invalid Firebase JSON: " + str(e))
-              sys.exit(1)
+          def validate_config(config):
+              if not isinstance(config, dict):
+                  return False, "root is not a JSON object"
+              project = config.get("project_info") or {}
+              if not project.get("project_id"):
+                  return False, "missing project_info.project_id"
+              clients = config.get("client") or []
+              matching = [
+                  c for c in clients
+                  if ((c.get("client_info") or {}).get("android_client_info") or {}).get("package_name") == package
+              ]
+              if not matching:
+                  return False, f"package_name mismatch (expected {package})"
+              for c in matching:
+                  oauth = c.get("oauth_client") or []
+                  other = ((c.get("services") or {}).get("appinvite_service") or {}).get("other_platform_oauth_client") or []
+                  has_android = any(str(x.get("client_type")) == "1" and x.get("client_id") for x in oauth)
+                  has_web = any(str(x.get("client_type")) == "3" and x.get("client_id") for x in oauth + other)
+                  if has_android and has_web:
+                      return True, project["project_id"]
+              return False, "missing Android OAuth (client_type 1) or Web OAuth (client_type 3)"
 
-          project = config.get("project_info") or {}
-          clients = config.get("client") or []
+          if os.path.isfile(target) and os.path.getsize(target) > 0:
+              with open(target, "r", encoding="utf-8-sig") as f:
+                  cfg = json.load(f)
+              ok, info = validate_config(cfg)
+              if not ok:
+                  sys.exit(f"::error::Invalid repository {target}: {info}")
+              print(f"Using repository {target} (Project: {info}, Package: {package}).")
+              sys.exit(0)
 
-          if project.get("project_id") != "nadi-el-fan-56e81":
-              print("::error::Incorrect Firebase project ID")
-              sys.exit(1)
+          candidates = [
+              ("GOOGLE_SERVICES_JSON", os.environ.get("GOOGLE_SERVICES_JSON", "")),
+              ("FIREBASE_CONFIG_JSON", os.environ.get("FIREBASE_CONFIG_JSON", "")),
+              ("GOOGLE_SERVICES_JSON_BASE64", os.environ.get("GOOGLE_SERVICES_JSON_BASE64", "")),
+          ]
 
-          matching = []
+          diag = []
+          for name, raw in candidates:
+              if not raw.strip():
+                  diag.append(f"{name}: empty/unset")
+                  continue
+              parsed, err = try_parse_json(raw)
+              if err:
+                  diag.append(f"{name}: {err}")
+                  continue
+              ok, info = validate_config(parsed)
+              if ok:
+                  os.makedirs("app", exist_ok=True)
+                  with open(target, "w", encoding="utf-8") as f:
+                      json.dump(parsed, f, indent=2)
+                  print(f"Restored valid {target} from {name} (Project: {info}, Package: {package}).")
+                  sys.exit(0)
+              diag.append(f"{name}: {info}")
 
-          for client in clients:
-              info = client.get("client_info") or {}
-              android = info.get("android_client_info") or {}
-
-              if android.get("package_name") == package:
-                  matching.append(client)
-
-          if not matching:
-              print("::error::Package mismatch: " + package)
-              sys.exit(1)
-
-          valid = False
-
-          for client in matching:
-              oauth = client.get("oauth_client") or []
-              services = client.get("services") or {}
-              invite = services.get("appinvite_service") or {}
-              other = invite.get("other_platform_oauth_client") or []
-
-              has_android = any(
-                  str(x.get("client_type")) == "1" and x.get("client_id")
-                  for x in oauth
-              )
-
-              has_web = any(
-                  str(x.get("client_type")) == "3" and x.get("client_id")
-                  for x in oauth + other
-              )
-
-              if has_android and has_web:
-                  valid = True
-                  break
-
-          if not valid:
-              print("::error::Missing Android OAuth type 1 or Web OAuth type 3")
-              sys.exit(1)
-
-          print("Firebase configuration accepted.")
-          print("Project ID:", project["project_id"])
-          print("Package:", package)
-          print("Android OAuth: OK")
-          print("Web OAuth: OK")
+          sys.exit("::error::Invalid or missing Firebase config (" + "; ".join(diag) + "). Add app/google-services.json content into GitHub Secret GOOGLE_SERVICES_JSON or FIREBASE_CONFIG_JSON.")
           PY
 
       - name: Grant Gradle execution permission
@@ -164,10 +164,12 @@ jobs:
       - name: Build Debug APK
         run: |
           set -o pipefail
-          ./gradlew --no-daemon :app:assembleDebug \
-            --stacktrace \
-            --info \
-            2>&1 | tee build-log.txt
+          ./gradlew --no-daemon :app:assembleDebug --stacktrace 2>&1 | tee build-log.txt
+          grep -q 'default_web_client_id' app/build/generated/res/processDebugGoogleServices/values/values.xml || {
+            echo "::error::default_web_client_id was not generated by processDebugGoogleServices!"
+            exit 1
+          }
+          cp app/build/outputs/apk/debug/app-debug.apk ART-CLUB.apk
 
       - name: Upload Build Error Log
         if: failure()
@@ -182,6 +184,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ART-CLUB-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: ART-CLUB.apk
           if-no-files-found: error
           retention-days: 14
