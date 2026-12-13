@@ -10,7 +10,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example"
+    namespace = "com.kordy.artclub"
 
     compileSdk {
         version = release(36) {
@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.aistudio.artclub.vqmrxz"
+        applicationId = "com.kordy.artclub"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
@@ -29,7 +29,6 @@ android {
             "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Keep AI Studio signing configuration.
     signingConfigs {
         create("release") {
             val keystorePath =
